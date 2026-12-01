@@ -25,28 +25,142 @@
 <script>
 /* DPRO LIVE DEMO COMMON TEMPLATE V1.0 */
 const CONFIG={
-"systemName":"DPRO リフォーム・工務店 LINE",
-"pageTitle":"DPRO リフォーム・工務店 LINE｜公開操作デモ・画面一覧",
-"heroCopy":"写真付き相談から現地調査・見積・工事進捗・写真報告・アフターフォローまで。相談と現場の情報を案件ごとにつなぐ流れを、実画面で確認できます。",
-"officialUrl":"https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html",
-"primaryDemoUrl":"index.html?demo=1&v=reform-10",
-"notice":"公開デモでは実在する氏名・住所・電話番号・物件情報を入力せず、写真も実在物件や人物を特定できないデモ用素材だけを使用してください。必ず架空情報で操作してください。",
-"screenIntro":"最初に01を確認し、その後おすすめ順に進むと、実在する画面だけで業務のつながりを短時間で確認できます。",
-"journeyIntro":"写真付き相談を入口に、現地調査・見積、工事進捗・写真報告、オーナー管理、完了後フォローまでを順番に確認します。",
-"adminCode":"1234",
-"quickInfo":[{"label":"CUSTOMER FLOW","text":"写真付き相談 → 現地調査 → 工事進捗"},{"label":"DEMO INFO","text":"管理画面コード 1234 / 架空データのみ"},{"label":"SCREEN STRUCTURE","text":"4画面で5ステップ（04–05は同じOWNER PC）"}],
-"screens":[
-{"step":"01 / CUSTOMER / PRIMARY EXPERIENCE","title":"写真付き相談・現地調査受付","description":"お客様が住まいのお困りごとを写真付きで相談し、工事種別や現地調査希望までまとめて送る入口です。","tags":["写真付き相談","工事種別","現地調査希望"],"note":"DEMO01。実在の住所・電話番号・施工写真は使わず、必ず架空情報で確認します。","url":"index.html?demo=1&v=reform-10","cta":"写真付き相談を体験","officialUrl":"https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"},
-{"step":"02 / CUSTOMER / PROJECT STATUS","title":"相談・工事進捗マイページ","description":"相談後のお客様が、案件の状態、現地調査・見積・工事進捗、公開された写真や案内を確認する画面です。","tags":["案件進捗","見積確認","写真・案内"],"note":"営業デモではデモ用の顧客・案件だけを表示します。","url":"member.html?demo=1&v=reform-10","cta":"進捗マイページを開く","officialUrl":"https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"},
-{"step":"03 / STAFF / FIELD OPERATIONS","title":"現地調査・工事進捗・写真報告","description":"担当者が現地調査、工事予定、タスク、進捗、写真報告を現場側から確認・更新する実画面です。","tags":["現地調査","工事進捗","写真報告"],"note":"営業デモURLではデモ情報を使用します。管理操作は架空案件だけで行ってください。","url":"staff.html?demo=1&staff=tanaka&v=reform-10","cta":"スタッフ画面を開く","officialUrl":"https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"},
-{"step":"04–05 / OWNER PC / SAME SCREEN","title":"案件管理・アフターフォロー","description":"オーナーPCで新規相談、現地調査、見積、工事中、完了確認、アフターフォローまで案件全体を管理します。","tags":["案件管理","見積・工事","アフターフォロー"],"note":"管理コードは 1234。04の案件管理と05のアフターフォローは同じOWNER PC内で確認します。","url":"owner.html?demo=1&v=reform-10","cta":"オーナー管理を開く","officialUrl":"https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"}],
-"journey":[{"step":"01","text":"写真付き相談"},{"step":"02","text":"現地調査・見積確認"},{"step":"03","text":"工事進捗・写真報告"},{"step":"04","text":"オーナー案件管理"},{"step":"05","text":"アフターフォロー","sameScreen":true}]
+  "systemName": "DPRO リフォーム・工務店 LINE",
+  "pageTitle": "DPRO リフォーム・工務店 LINE｜公開操作デモ・画面一覧",
+  "heroCopy": "写真付き相談・現地調査・見積・工事進捗・写真共有の流れを架空データで体験できます。",
+  "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html",
+  "primaryDemoUrl": "reform-role-demo.html?role=booking",
+  "notice": "架空情報のみ。実際の相談登録・LINE送信・契約・写真の外部保存はありません。役割別DEMOは同じページ内で連動し、PC総合管理DEMOとは別データです。再読み込みで初期化します。",
+  "screenIntro": "役割別DEMOでは同じページ内でお客様・共有iPad・担当者・管理者を切り替えられます。",
+  "journeyIntro": "写真付き相談から現地調査・工事進捗・お客様共有まで、架空案件で確認します。",
+  "adminCode": "1234",
+  "quickInfo": [
+    {
+      "label": "CUSTOMER FLOW",
+      "text": "写真付き相談 → 現地調査 → 工事進捗"
+    },
+    {
+      "label": "DEMO INFO",
+      "text": "管理・共有iPad 1234 / 担当者 tanaka・yamamoto（模擬）"
+    },
+    {
+      "label": "SCREEN STRUCTURE",
+      "text": "5役割の連携体験＋PC総合管理DEMO"
+    }
+  ],
+  "screens": [
+    {
+      "step": "01 / CUSTOMER / PRIMARY EXPERIENCE",
+      "title": "写真付き相談・現地調査受付",
+      "description": "お客様が住まいのお困りごとを写真付きで相談し、工事種別や現地調査希望までまとめて送る入口です。",
+      "tags": [
+        "写真付き相談",
+        "工事種別",
+        "現地調査希望"
+      ],
+      "note": "架空データのみ。外部APIには接続しません。",
+      "url": "reform-role-demo.html?role=booking",
+      "cta": "写真付き相談を体験",
+      "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"
+    },
+    {
+      "step": "02 / CUSTOMER / PROJECT STATUS",
+      "title": "相談・工事進捗マイページ",
+      "description": "相談後のお客様が、案件の状態、現地調査・見積・工事進捗、公開された写真や案内を確認する画面です。",
+      "tags": [
+        "案件進捗",
+        "見積確認",
+        "写真・案内"
+      ],
+      "note": "架空データのみ。外部APIには接続しません。",
+      "url": "reform-role-demo.html?role=member",
+      "cta": "進捗マイページを開く",
+      "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"
+    },
+    {
+      "step": "03 / iPad / RECEPTION",
+      "title": "共有iPad・現場ボード",
+      "description": "当日の現地調査・工事予定と案件受付・担当設定を体験。",
+      "tags": [
+        "現場ボード",
+        "担当設定"
+      ],
+      "note": "模擬管理コード1234。",
+      "url": "reform-role-demo.html?role=reception",
+      "cta": "共有iPadを開く",
+      "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"
+    },
+    {
+      "step": "04 / STAFF / FIELD OPERATIONS",
+      "title": "現地調査・工事進捗・写真報告",
+      "description": "担当者が現地調査、工事予定、タスク、進捗、写真報告を現場側から確認・更新する模擬画面です。",
+      "tags": [
+        "現地調査",
+        "工事進捗",
+        "写真報告"
+      ],
+      "note": "模擬担当者コード tanaka / yamamoto。担当案件だけ表示します。",
+      "url": "reform-role-demo.html?role=staff",
+      "cta": "スタッフ画面を開く",
+      "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"
+    },
+    {
+      "step": "05 / OWNER / ROLE LINK",
+      "title": "管理者・役割間連携",
+      "description": "役割別DEMO内の受付・見積・現地調査・進捗を確認します。",
+      "tags": [
+        "案件管理",
+        "見積・工事",
+        "アフターフォロー"
+      ],
+      "note": "架空データのみ。外部APIには接続しません。",
+      "url": "reform-role-demo.html?role=owner",
+      "cta": "オーナー管理を開く",
+      "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"
+    },
+    {
+      "step": "06 / OWNER PC / FULL DEMO",
+      "title": "PC総合管理DEMO",
+      "description": "日・週・月カレンダー、案件詳細、会社設定など12業務を体験。",
+      "tags": [
+        "日程管理",
+        "案件管理",
+        "設定"
+      ],
+      "note": "管理コード1234。役割別体験とは別データ。",
+      "url": "owner-demo.html",
+      "cta": "PC総合管理を開く",
+      "officialUrl": "https://dpromstk2000-lab.github.io/dpro-line-systems-site/lp-reform.html"
+    }
+  ],
+  "journey": [
+    {
+      "step": "01",
+      "text": "写真付き相談"
+    },
+    {
+      "step": "02",
+      "text": "共有iPadで受付"
+    },
+    {
+      "step": "03",
+      "text": "現地調査・見積"
+    },
+    {
+      "step": "04",
+      "text": "施工・進捗写真"
+    },
+    {
+      "step": "05",
+      "text": "お客様共有"
+    }
+  ]
 };
 document.documentElement.style.setProperty("--flow-cols",String(Math.min(CONFIG.journey.length,7)));document.title=CONFIG.pageTitle;document.getElementById("heroTitle").innerHTML=`${CONFIG.systemName}<br>公開操作デモ・画面一覧`;document.getElementById("heroCopy").textContent=CONFIG.heroCopy;document.getElementById("officialLink").href=CONFIG.officialUrl;document.getElementById("primaryDemoLink").href=CONFIG.primaryDemoUrl;document.getElementById("notice").textContent=CONFIG.notice;document.getElementById("screenIntro").textContent=CONFIG.screenIntro;document.getElementById("journeyIntro").textContent=CONFIG.journeyIntro;document.getElementById("footer").textContent=`${CONFIG.systemName}｜PUBLIC OPERATION DEMO V1.0`;
 document.getElementById("quickInfo").innerHTML=CONFIG.quickInfo.map(x=>`<div><small>${x.label}</small><strong>${x.text}</strong></div>`).join("");
 document.getElementById("screenGrid").innerHTML=CONFIG.screens.map(x=>`<article class="card"><div class="card-number">${x.step}</div><h3>${x.title}</h3><p>${x.description}</p><div class="pills">${x.tags.map(t=>`<span>${t}</span>`).join("")}</div><div class="card-note">${x.note}</div><div class="card-actions"><a class="open" href="${x.url}">${x.cta}</a><a class="official" href="${x.officialUrl}">説明</a></div></article>`).join("");
 document.getElementById("flowGrid").innerHTML=CONFIG.journey.map(x=>`<div class="flow-step${x.sameScreen?" same":""}"><b>${x.step}${x.sameScreen?" / SAME SCREEN":""}</b><strong>${x.text}</strong></div>`).join("");
 </script>
-<script src="./tutorial-first10.js?v=20260828-r3-v11-routefix1" data-dpro-reform-tutorial="1"></script>
+
 </body>
 </html>
