@@ -20,309 +20,424 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Generate isolated owner DEMO from guarded original
+      - name: Prepare isolated build directory
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/reform_r1
-          cat > /tmp/reform_r1/mock.js <<'REFORM_R1_0'
-          // REFORM R1 isolated in-memory adapter. No network, storage or real credentials.
-          const MODEL=(()=>{
-           const cp=x=>JSON.parse(JSON.stringify(x)), jst=x=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x)), day=(n=0)=>{let d=new Date(todayJst()+'T12:00:00+09:00');d.setUTCDate(d.getUTCDate()+n);return jst(d)}, stamp=(n,t='09:00')=>`${day(n)}T${t}:00+09:00`, now=()=>new Date().toISOString(), fail=x=>{throw new Error(x)}, norm=x=>String(x||'').normalize('NFKC').replace(/[^\d+]/g,'').replace(/^\+81/,'0');
-           let seq=100,db; const uid=()=>`demo-${++seq}`;
-           const staff=[{id:'s1',staff_name:'デモ担当 A',role:'現地調査',login_enabled:true,is_active:true},{id:'s2',staff_name:'デモ担当 B',role:'施工管理',login_enabled:true,is_active:true}];
-           const categories=['水回り改修','内装リフォーム','外壁・屋根','修理・補修'].map((category_name,i)=>({id:'k'+(i+1),category_name,default_survey_minutes:60,is_active:true,public_visible:true}));
-           function reset(){db={company:{company_name:'DPRO リフォーム工務店（架空）',short_name:'DEMO',subtitle:'公開操作体験',phone:'000-0000-0000',email:'demo@example.invalid',address:'架空の住所'},settings:{max_initial_photos:5,ui_config:{pc_body_min_px:16},weekly_closed_days:[0],special_closed_dates:[]},staff:cp(staff),categories:cp(categories),customers:[],properties:[],projects:[],surveys:[],estimates:[],works:[],reports:[],photos:[],tasks:[],messages:[]};seq=100;
-           const phases=['inquiry_received','survey_scheduled','estimate_decision_waiting','work_in_progress','completion_check'];
-           const titles=['キッチンの相談','浴室の現地調査','内装見積の確認','外壁改修工事','洗面台交換の完了確認'];
-           for(let i=0;i<5;i++){const n=i+1,c={id:'c'+n,customer_id:'c'+n,customer_name:'デモ顧客 '+String.fromCharCode(65+i),customer_no:'RFCUST-D'+n,phone:'000-0000-000'+n,preferred_contact_method:'phone',last_contact_at:stamp(-1)},prop={id:'prop'+n,customer_id:c.id,property_name:'架空施工先 '+n,property_no:'PROP-D'+n,prefecture:'架空県',city:'デモ市',address_line1:'見本町 '+n,building_type:'detached_house'},p={id:'p'+n,customer_id:c.id,property_id:prop.id,project_no:'REFORM-D'+n,project_title:titles[i],work_category_id:'k'+(i%4+1),phase:phases[i],survey_status:i===1?'scheduled':i>1?'done':'requested',estimate_status:i===2?'sent':i>2?'approved_intent':'not_started',work_status:i===3?'in_progress':i===4?'completion_pending':'not_started',assigned_staff_id:i%2?'s2':'s1',priority:i===0?'high':'normal',inquiry_summary:'架空のリフォーム相談',next_action_title:'次の対応を確認',customer_action_required:i===2};db.customers.push(c);db.properties.push(prop);db.projects.push(p)}
-           db.surveys.push({id:'sv1',project_id:'p2',survey_no:'SV-D1',status:'scheduled',survey_method:'on_site',assigned_staff_id:'s2',scheduled_start_at:stamp(0,'10:00'),scheduled_end_at:stamp(0,'11:00'),survey_summary:'現地の寸法を確認'}, {id:'sv2',project_id:'p3',survey_no:'SV-D2',status:'done',scheduled_start_at:stamp(-2,'13:00'),scheduled_end_at:stamp(-2,'14:00')});
-           db.estimates.push({id:'es1',project_id:'p3',version_no:1,title:'内装改修見積（架空）',total_amount:350000,status:'sent',valid_until:day(14),updated_at:now(),summary:'架空見積'});
-           db.works.push({id:'w1',project_id:'p4',title:'外壁改修',schedule_type:'work',status:'in_progress',assigned_staff_id:'s2',planned_start_at:stamp(-1,'09:00'),planned_end_at:stamp(2,'17:00'),customer_visible:true,customer_note:'足場・下地確認'},{id:'w2',project_id:'p5',title:'完了確認',schedule_type:'inspection',status:'scheduled',assigned_staff_id:'s1',planned_start_at:stamp(3,'14:00'),planned_end_at:stamp(3,'15:00'),customer_visible:true});
-           db.reports.push({id:'r1',project_id:'p4',title:'下地確認',work_status:'in_progress',visibility:'customer_public',customer_comment:'架空の進捗報告',report_at:stamp(0)});db.photos.push({id:'ph1',project_id:'p4',photo_type:'during_work',caption:'現場写真の見本（架空）',visibility:'internal_only',placeholder_label:'DEMO PHOTO'});db.tasks.push({id:'t1',project_id:'p1',title:'初回相談へ返信',task_type:'inquiry_reply',priority:'high',status:'open',due_at:stamp(-1,'16:00'),assigned_staff_id:'s1'},{id:'t2',project_id:'p2',title:'現地調査の準備',task_type:'survey_reminder',priority:'normal',status:'open',due_at:stamp(0,'17:00'),assigned_staff_id:'s2'});}
-           const find=(a,id)=>a.find(x=>x.id===id)||fail('対象がありません。'), project=id=>find(db.projects,id), related=(a,id)=>a.filter(x=>x.project_id===id), active=t=>['open','in_progress'].includes(t.status), isClosed=d=>db.settings.weekly_closed_days.includes(new Date(d+'T12:00:00Z').getUTCDay())||db.settings.special_closed_dates.includes(d), view=p=>{const c=find(db.customers,p.customer_id),prop=find(db.properties,p.property_id);return {...p,...prop,id:p.id,project_id:p.id,customer_name:c.customer_name,customer_no:c.customer_no,category_name:db.categories.find(x=>x.id===p.work_category_id)?.category_name||'未定',assigned_staff_name:db.staff.find(x=>x.id===p.assigned_staff_id)?.staff_name||'',photo_count:related(db.photos,p.id).length}};
-           function schedules(from,to){let out=[];for(const [a,kind,start,end] of [[db.surveys,'site_survey','scheduled_start_at','scheduled_end_at'],[db.works,'work','planned_start_at','planned_end_at']])for(const x of a){if(!x[start]||!x[end])continue;const first=jst(x[start]),last=jst(x[end]);if(first<=to&&last>=from){const p=view(project(x.project_id));out.push({...p,...x,schedule_id:x.id,project_id:p.project_id,schedule_kind:kind,start_at:x[start],end_at:x[end],assigned_staff_name:db.staff.find(z=>z.id===x.assigned_staff_id)?.staff_name||p.assigned_staff_name})}}return out.sort((a,b)=>a.start_at.localeCompare(b.start_at))}
-           function dash(date){let p=db.projects.map(view),t=db.tasks,s=schedules(date,date).filter(x=>x.status!=='cancelled');return {date,company:db.company,staff:db.staff,projects:p,tasks:t,today_schedules:s,counts:{today_schedules:s.length,inquiry_received:p.filter(x=>['inquiry_received','need_reply'].includes(x.phase)).length,survey_coordination:p.filter(x=>['survey_coordination','survey_scheduled'].includes(x.phase)).length,estimate_waiting:p.filter(x=>['estimate_preparing','estimate_sent','estimate_decision_waiting'].includes(x.phase)).length,work_active:p.filter(x=>['work_coordination','work_scheduled','work_in_progress','completion_check'].includes(x.phase)).length,after_follow:p.filter(x=>x.phase==='after_follow').length,customer_action_required:p.filter(x=>x.customer_action_required).length,open_tasks:t.filter(active).length,overdue_tasks:t.filter(x=>active(x)&&x.due_at&&new Date(x.due_at)<new Date()).length}}}
-           function detail(id){const p=project(id);return {overview:view(p),project:p,customer:find(db.customers,p.customer_id),property:find(db.properties,p.property_id),category:db.categories.find(x=>x.id===p.work_category_id)||{},assigned_staff:db.staff.find(x=>x.id===p.assigned_staff_id)||{},site_surveys:related(db.surveys,id).slice().reverse(),estimates:related(db.estimates,id).slice().reverse(),work_schedules:related(db.works,id).slice().reverse(),progress_reports:related(db.reports,id).slice().reverse(),photos:related(db.photos,id),tasks:related(db.tasks,id)}}
-           function customerDetail(id){const c=find(db.customers,id),p=db.projects.filter(x=>x.customer_id===id);return {customer:c,properties:db.properties.filter(x=>x.customer_id===id),projects:p.map(view),messages:db.messages.filter(x=>p.some(y=>y.id===x.project_id))}}
-           function search(q){q=String(q||'').normalize('NFKC').toLowerCase();const number=norm(q),match=x=>Object.values(x).join(' ').normalize('NFKC').toLowerCase().includes(q);const cs=db.customers.filter(x=>match(x)||(number.length>=7&&norm(x.phone).includes(number)));return {customers:cs.map(x=>({...x,property_count:db.properties.filter(p=>p.customer_id===x.id).length,project_count:db.projects.filter(p=>p.customer_id===x.id).length})),projects:db.projects.map(view).filter(x=>match(x)||cs.some(c=>c.id===x.customer_id))}}
-           function edit(arr,b,defaults={}){let x=b.id?find(arr,b.id):null;if(x&&b.project_id&&x.project_id!==b.project_id)fail('案件が一致しません。');if(!x){x={id:uid(),...defaults};arr.push(x)}const {id,...fields}=b;Object.assign(x,fields);return x}
-           function dates(b,a,z,old,survey){let start=b[a],end=b[z];if(!start&&!end&&['requested','coordinating','cancelled','not_started'].includes(b.status))return;if(!start||!end||!Number.isFinite(Date.parse(start))||!Number.isFinite(Date.parse(end))||new Date(start)>=new Date(end))fail('開始・終了日時を確認してください。');const half=t=>{let d=new Date(t);return [0,30].includes(d.getUTCMinutes())&&!d.getUTCSeconds()&&!d.getUTCMilliseconds()};if(!half(start)||!half(end))fail('日時は00分・30分単位です。');const unchanged=old&&Date.parse(old[a])===Date.parse(start)&&Date.parse(old[z])===Date.parse(end);if(!unchanged&&new Date(start)<new Date())fail('過去の新規日程は登録できません。');if(!unchanged&&survey&&(jst(start)!==jst(end)||isClosed(jst(start))))fail('休業日または日をまたぐ現地調査は登録できません。');}
-           function terminal(p){if(['completed','closed','cancelled'].includes(p.phase))fail('終了済み案件は新規工程を登録できません。');}
-           async function request(path,opt={},code=''){const u=new URL(path,'https://demo.invalid'),q=u.searchParams,k=(opt.method||'GET')+' '+u.pathname;let b=opt.body?opt.body instanceof FormData?Object.fromEntries(opt.body):JSON.parse(opt.body):{},out={};if(code!=='1234')fail('管理DEMOコードは1234です。');switch(k){
-           case 'GET /api/admin/auth/check':break;
-           case 'GET /api/admin/dashboard':out=dash(q.get('date')||day());break;
-           case 'GET /api/admin/settings':out={company:db.company,settings:db.settings,staff:db.staff,categories:db.categories};break;
-           case 'GET /api/admin/search':out=search(q.get('q'));break;
-           case 'GET /api/admin/customer-detail':out=customerDetail(q.get('customer_id'));break;
-           case 'GET /api/admin/project-detail':out={project:detail(q.get('project_id'))};break;
-           case 'POST /api/admin/settings/save':if(!b.data?.company_name?.trim())fail('会社名を入力してください。');Object.assign(db.company,b.data);break;
-           case 'POST /api/admin/projects/status':{const p=project(b.project_id);if(['closed','cancelled'].includes(p.phase)&&p.phase!==b.phase)fail('終了済み案件を再開できません。');Object.assign(p,b);break;}
-           case 'POST /api/admin/projects/assign':{const p=project(b.project_id);if(b.assigned_staff_id)find(db.staff,b.assigned_staff_id);p.assigned_staff_id=b.assigned_staff_id;break;}
-           case 'POST /api/admin/messages/log-copy':project(b.project_id);db.messages.push({...b,id:uid(),channel:'copy_only',created_at:now()});break;
-           case 'POST /api/admin/site-surveys/save':{const p=project(b.project_id);terminal(p);const old=b.id?find(db.surveys,b.id):null;dates(b,'scheduled_start_at','scheduled_end_at',old,true);edit(db.surveys,b,{survey_no:'SV-D'+seq});p.survey_status=b.status;if(['scheduled','reminded'].includes(b.status))p.phase='survey_scheduled';if(b.status==='done')p.phase='estimate_preparing';break;}
-           case 'POST /api/admin/estimates/status':{const p=project(b.project_id);terminal(p);if(b.total_amount!==null&&(!Number.isFinite(b.total_amount)||b.total_amount<0))fail('金額を確認してください。');edit(db.estimates,b,{version_no:1,updated_at:now()});p.estimate_status=b.status;p.phase=b.status==='approved_intent'?'work_coordination':b.status==='sent'?'estimate_sent':'estimate_preparing';break;}
-           case 'POST /api/admin/work-schedules/save':{const p=project(b.project_id);terminal(p);dates(b,'planned_start_at','planned_end_at',b.id?find(db.works,b.id):null,false);edit(db.works,b);p.work_status=b.status;if(b.status==='scheduled')p.phase='work_scheduled';if(b.status==='in_progress')p.phase='work_in_progress';if(b.status==='completed')p.phase='completion_check';break;}
-           case 'POST /api/admin/progress-reports/save':{const p=project(b.project_id);terminal(p);if(!b.title?.trim())fail('報告タイトルを入力してください。');edit(db.reports,b,{report_at:now()});p.work_status=b.work_status;if(b.work_status==='completed')p.phase='completion_check';if(b.work_status==='in_progress')p.phase='work_in_progress';break;}
-           case 'POST /api/admin/project-photos/save':{project(b.project_id);if(!b.file||!/^image\/(jpeg|png|webp)$/.test(b.file.type)||b.file.size>2000000)fail('架空の画像ファイルを選択してください。');if(related(db.photos,b.project_id).length>=20)fail('DEMO写真上限20枚です。');const bytes=new Uint8Array(await b.file.arrayBuffer());let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));db.photos.push({id:uid(),project_id:b.project_id,photo_type:b.photo_type,visibility:b.visibility,caption:b.caption,original_filename:b.file.name,url:`data:${b.file.type};base64,${btoa(str)}`});break;}
-           case 'POST /api/admin/project-photos/delete':find(db.photos,b.photo_id);db.photos=db.photos.filter(x=>x.id!==b.photo_id);break;
-           case 'POST /api/admin/tasks/status':{if(b.project_id)project(b.project_id);if(!b.id&&!b.title?.trim())fail('タスク名を入力してください。');edit(db.tasks,b,{status:'open',priority:'normal'});break;}
-           case 'POST /api/admin/projects/manual-create':{if(!b.customer_name?.trim()||!b.phone?.trim()||!b.address_line1?.trim()||!b.inquiry_summary?.trim())fail('必須項目を入力してください。');if(b.requested_date&&(b.requested_date<day()||isClosed(b.requested_date)))fail('希望日は過去・休業日以外を選択してください。');let c=db.customers.find(x=>norm(x.phone)===norm(b.phone));if(!c){const id=uid();c={id,customer_id:id,customer_no:'RFCUST-D'+seq,customer_name:b.customer_name,phone:b.phone,preferred_contact_method:b.preferred_contact_method};db.customers.push(c)}let prop=b.property_id?find(db.properties,b.property_id):null;if(prop&&prop.customer_id!==c.id)fail('施工先と顧客が一致しません。');if(!prop){prop={id:uid(),customer_id:c.id,prefecture:b.prefecture,city:b.city,address_line1:b.address_line1,building_type:b.building_type};db.properties.push(prop)}const p={...b,id:uid(),customer_id:c.id,property_id:prop.id,project_no:'REFORM-D'+seq,project_title:b.inquiry_summary.slice(0,32),phase:'inquiry_received',survey_status:'requested',estimate_status:'not_started',work_status:'not_started',priority:'normal',next_action_title:'初回対応'};db.projects.push(p);out={project:p};break;}
-           default:fail('この操作は独立DEMOでは未対応です。');}return cp({ok:true,...out});}
-           reset();return {request,schedules:(a,b)=>cp(schedules(a,b)),closed:isClosed,reset};
-          })();
-          REFORM_R1_0
-          cat > /tmp/reform_r1/calendar.js <<'REFORM_R1_1'
-          // REFORM R1 common calendar, dashboard routes and safe system/guide.
-          let selectedDay=todayJst(),calMode='month',demoFilter='';
-          const dayNames=['日','月','火','水','木','金','土'];
-          const shiftDay=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}, weekday=d=>new Date(d+'T12:00:00Z').getUTCDay(), jdate=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
-          function moveMonth(d,n){const x=new Date(d.slice(0,7)+'-01T12:00:00Z');x.setUTCMonth(x.getUTCMonth()+n);let y=x.getUTCFullYear(),m=x.getUTCMonth()+1,last=new Date(Date.UTC(y,m,0)).getUTCDate();return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(Number(d.slice(8)),last)).padStart(2,'0')}`}
-          function period(d,m){if(m==='day')return [d,d];if(m==='week'){let a=shiftDay(d,-weekday(d));return [a,shiftDay(a,6)]}let a=d.slice(0,7)+'-01';return [a,shiftDay(moveMonth(a,1),-1)]}
-          function calSelect(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d)))return;selectedDay=d;renderCalendar()}
-          function calMove(n){selectedDay=calMode==='month'?moveMonth(selectedDay,n):shiftDay(selectedDay,n*(calMode==='week'?7:1));renderCalendar()}
-          const calLabel=d=>`${Number(d.slice(5,7))}/${Number(d.slice(8))}（${dayNames[weekday(d)]}）`;
-          function dayRows(d,rows){return rows.filter(x=>jdate(x.start_at)<=d&&jdate(x.end_at)>=d).sort((a,b)=>a.start_at.localeCompare(b.start_at))}
-          function calMini(x,d){const a=jdate(x.start_at)===d?fmtTime(x.start_at):'継続',b=jdate(x.end_at)===d?fmtTime(x.end_at):'翌日以降';return `<button type="button" class="rf-mini ${x.schedule_kind==='site_survey'?'survey':'work'} ${x.status==='cancelled'?'cancelled':''}" data-project="${esc(x.project_id)}" data-reform-tab="${x.schedule_kind==='site_survey'?'survey':'work'}"><b>${esc(a)}〜${esc(b)}</b><span>${x.schedule_kind==='site_survey'?'現地調査':'工事'}｜${esc(x.project_title)}</span><small>${esc(x.assigned_staff_name||'担当未設定')}・${esc(x.schedule_kind==='site_survey'?SURVEY[x.status]||x.status:WORK[x.status]||x.status)}</small></button>`}
-          function calCounts(d,rows){const a=dayRows(d,rows).filter(x=>x.status!=='cancelled');return `調査 ${a.filter(x=>x.schedule_kind==='site_survey').length} / 工事 ${a.filter(x=>x.schedule_kind==='work').length}`}
-          function renderCalendar(){const [from,to]=period(selectedDay,calMode),rows=MODEL.schedules(from,to),days=[];for(let d=from;d<=to;d=shiftDay(d,1))days.push(d);const cl=d=>`${d===todayJst()?'today ':''}${d===selectedDay?'selected ':''}${MODEL.closed(d)?'closed':''}`;const nav=`<div class="rf-controls"><div class="rf-buttons"><button class="btn" data-cal-move="-1">← 前${{day:'日',week:'週',month:'月'}[calMode]}</button><button class="btn primary" data-cal-today>今日</button><button class="btn" data-cal-move="1">次${{day:'日',week:'週',month:'月'}[calMode]} →</button></div><div class="rf-buttons" role="group" aria-label="カレンダー表示">${[['day','日'],['week','週'],['month','月']].map(([v,l])=>`<button class="btn" data-cal-mode="${v}" aria-pressed="${v===calMode}">${l}</button>`).join('')}<button class="btn" data-rf-print>印刷</button></div><label>日付指定 <input type="date" id="rfCalendarDate" value="${selectedDay}"></label></div>`;let body='';
-           if(calMode==='month')body=`<div class="rf-month">${dayNames.map(x=>`<b>${x}</b>`).join('')}${'<span></span>'.repeat(weekday(from))}${days.map(d=>`<button class="rf-day ${cl(d)}" data-cal-date="${d}" aria-pressed="${d===selectedDay}"><strong>${Number(d.slice(8))}</strong><small>${MODEL.closed(d)?'休業日':''}</small><span>${calCounts(d,rows)}</span></button>`).join('')}</div>`;
-           if(calMode==='week')body=`<div class="rf-week">${days.map(d=>`<section class="rf-col ${cl(d)}"><button class="rf-pick" data-cal-date="${d}" aria-pressed="${d===selectedDay}"><b>${calLabel(d)}</b><small>${MODEL.closed(d)?'休業日 / ':''}${calCounts(d,rows)}</small></button>${dayRows(d,rows).map(x=>calMini(x,d)).join('')||'<small>予定なし</small>'}</section>`).join('')}</div>`;
-           if(calMode==='day'){const a=dayRows(selectedDay,rows);let times=Array.from({length:19},(_,i)=>`${String(9+Math.floor(i/2)).padStart(2,'0')}:${i%2?'30':'00'}`);const start=x=>jdate(x.start_at)<selectedDay?'継続':fmtTime(x.start_at);times=[...new Set([...times,...a.map(start)])].sort((a,b)=>a==='継続'?-1:b==='継続'?1:a.localeCompare(b));body=`<div class="rf-timeline">${times.map(t=>`<div class="rf-slot"><b>${t}</b><div>${a.filter(x=>start(x)===t).map(x=>calMini(x,selectedDay)).join('')||'<small>予定なし</small>'}</div></div>`).join('')}</div>`}
-           const chosen=dayRows(selectedDay,rows),allow=selectedDay>=todayJst()&&!MODEL.closed(selectedDay);$('view-calendar').innerHTML=`<div class="section-card"><div class="section-head"><h2>現地調査・工事カレンダー</h2></div><div class="section-body">${nav}<h3 id="rfPeriod">${calMode==='month'?from.slice(0,4)+'年'+Number(from.slice(5,7))+'月':calMode==='week'?from+' ～ '+to:selectedDay+' '+calLabel(selectedDay)}</h3>${body}<p class="help">青枠：今日／緑：選択日／灰：休業日。複数日工事は各日に表示します。日表示は30分刻み（開始時刻別）。</p></div></div><div class="section-card"><div class="section-head"><h2>${selectedDay} の予定詳細</h2><span class="count-badge">${chosen.length}件</span></div><div class="section-body"><div class="rf-buttons"><button class="btn primary" data-cal-intake ${allow?'':'disabled'}>この日の相談・現調希望を受付</button><button class="btn" data-view="surveys">現地調査一覧</button><button class="btn" data-view="works">工事予定一覧</button></div>${!allow?'<p class="help">過去日・休業日の新規現調希望は受付不可。既存予定の記録は確認できます。</p>':''}<div class="rf-details" id="rfSelectedDetail">${chosen.map(x=>calMini(x,selectedDay)).join('')||'<div class="empty">予定はありません。</div>'}</div></div></div>`;
-           $('rfCalendarDate').onchange=e=>calSelect(e.target.value)}
-          function rfProjectFilter(p){switch(demoFilter){case 'new':return ['inquiry_received','need_reply'].includes(p.phase);case 'survey':return ['survey_coordination','survey_scheduled'].includes(p.phase);case 'estimate':return ['estimate_preparing','estimate_sent','estimate_decision_waiting'].includes(p.phase);case 'work':return ['work_coordination','work_scheduled','work_in_progress','completion_check'].includes(p.phase);case 'follow':return p.phase==='after_follow';case 'customer':return !!p.customer_action_required;default:return true}}
-          function rfTaskFilter(t){return demoFilter!=='overdue'||(['open','in_progress'].includes(t.status)&&t.due_at&&new Date(t.due_at)<new Date())}
-          function rfStat(i){const routes=[['calendar',''],['projects','new'],['surveys','survey'],['estimates','estimate'],['works','work'],['projects','follow'],['projects','customer'],['tasks',''],['tasks','overdue']];const [v,f]=routes[i];if(v==='calendar')selectedDay=$('dashboardDate').value||todayJst();if(v==='projects'){$('projectFilterText').value='';$('phaseFilter').value='';$('staffFilter').value=''}if(v==='tasks'){$('taskStatusFilter').value='active';$('taskPriorityFilter').value=''}setView(v,f)}
-          function renderRFGuide(){ $('view-guide').innerHTML='<div class="section-card"><div class="section-head"><h2>操作ガイド</h2></div><div class="section-body"><p>1. 今日の仕事の件数カードから対象業務へ移動。</p><p>2. カレンダーの日・週・月を切り替えて現調・工事予定を確認。予定を押すと案件詳細へ。</p><p>3. 相談受付 → 現地調査 → 見積 → 工事予定 → 進捗報告 → 写真・タスクを更新。</p><p>4. 左メニューで顧客検索・会社設定を確認。上部の戻るで今日の仕事へ。</p><p>管理DEMOコード1234。架空データ専用、再読み込みで初期化。写真は個人情報のない見本だけを選択してください。LINE送信・実契約・実予約はしません。</p><p>お客様・担当者・共有iPadの独立DEMOは別工程です。この管理DEMOから本番画面は開きません。</p></div></div>'}
-          async function renderRFSystem(){const a=await api('/api/admin/dashboard?date='+todayJst()),s=await api('/api/admin/settings');$('view-system').innerHTML=`<div class="section-card"><div class="section-head"><h2>SYSTEM CHECK（独立DEMO）</h2></div><div class="section-body"><p>模擬API：OK</p><p>架空案件：${a.projects.length}件／担当者：${s.staff.length}人</p><p>外部通信：なし・保存範囲：このページ内のみ</p><p>本番Worker・DB・LINE・認証の稼働確認ではありません。</p></div></div>`}
-          function rfClick(b){if(b.dataset.calMove){calMove(Number(b.dataset.calMove));return true}if(b.hasAttribute('data-cal-today')){calSelect(todayJst());return true}if(b.dataset.calMode){calMode=b.dataset.calMode;renderCalendar();return true}if(b.dataset.calDate){calSelect(b.dataset.calDate);return true}if(b.hasAttribute('data-rf-print')){window.print();return true}if(b.hasAttribute('data-cal-intake')){if(selectedDay>=todayJst()&&!MODEL.closed(selectedDay)){renderManualForm();$('manualSurveyDate').value=selectedDay;openModal('manualModal')}return true}if(b.dataset.rfStat!==undefined){rfStat(Number(b.dataset.rfStat));return true}if(b.dataset.rfBack!==undefined){setView('dashboard');return true}return false}
-          REFORM_R1_1
-          cat > /tmp/reform_r1/css.txt <<'REFORM_R1_2'
-          /* REFORM R1 independent demo / DPRO common calendar */
-          .rf-demo-note{background:#e4f5f1;color:#063f39;border:1px solid #a7d8ca;padding:10px 12px;border-radius:9px;margin:0 0 12px;font-size:14px;font-weight:700;overflow-wrap:anywhere}.stat[data-rf-stat]{width:100%;text-align:left;color:var(--ink);cursor:pointer;min-width:0;overflow-wrap:anywhere}.stat[data-rf-stat]:focus-visible,.rf-day:focus-visible,.rf-mini:focus-visible{outline:3px solid #087064;outline-offset:2px}.rf-controls,.rf-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.rf-controls{justify-content:space-between}.rf-controls input{max-width:100%;min-width:0}.rf-buttons .btn{min-height:40px}.rf-buttons [aria-pressed=true]{background:#087064;color:white;border-color:#087064}.rf-month,.rf-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.rf-month>b{text-align:center;font-size:.8rem}.rf-day,.rf-col{border:1px solid #d8e2df;background:white;border-radius:8px;min-width:0;padding:6px;overflow-wrap:anywhere}.rf-day{display:flex;flex-direction:column;align-items:center;min-height:72px;gap:2px;color:#13211f;line-height:1.3;font-size:.85rem}.rf-day small,.rf-day span{font-size:.68rem}.rf-day.closed,.rf-col.closed{background:#edf0ef}.rf-day.today,.rf-col.today{border:2px solid #296d9d}.rf-day.selected,.rf-col.selected{box-shadow:inset 0 0 0 2px #087064;background:#e4f5f1}.rf-col{display:flex;flex-direction:column;gap:5px;min-height:110px}.rf-pick{border:0;background:transparent;text-align:left;padding:3px;display:grid;gap:2px;color:#13211f;min-width:0;overflow-wrap:anywhere}.rf-pick small{font-size:.72rem}.rf-mini{width:100%;min-width:0;text-align:left;display:grid;gap:2px;border:1px solid #cbded9;border-left:3px solid #087064;border-radius:6px;padding:6px;background:#fff;color:#13211f;overflow-wrap:anywhere;font-size:.8rem;line-height:1.4}.rf-mini.survey{border-left-color:#296d9d;background:#edf7ff}.rf-mini.cancelled{border-left-color:#a0a0a0;background:#f1f3f2}.rf-mini small{font-size:.7rem}.rf-timeline{display:grid;gap:3px}.rf-slot{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px;border-bottom:1px solid #d8e2df;padding:5px}.rf-slot>div,.rf-details{display:grid;gap:5px;min-width:0}.rf-details{margin-top:12px}.rf-slot>div>small{color:#62716e}.rf-controls label{font-size:.82rem}.rf-controls input{font:inherit}.rf-guide-nav{margin-top:12px!important;border-top:1px solid #ffffff40!important}.rf-filter-note{margin:6px 0;color:#07564d;font-weight:700}.rf-back{white-space:nowrap}.topbar .rf-back{min-width:0;padding:6px 9px}.rf-mode-group{min-width:0}@media(max-width:900px){.rf-week{grid-template-columns:repeat(2,minmax(0,1fr))}.rf-col{min-height:80px}}@media(max-width:560px){.rf-month{gap:2px}.rf-day{padding:3px 1px;font-size:.75rem;min-height:58px}.rf-day small,.rf-day span{font-size:.64rem}.rf-controls{gap:5px}.rf-buttons{gap:4px}.rf-buttons .btn{padding:6px 9px;font-size:.83rem}.topbar .rf-back{font-size:.75rem}.topbar{gap:6px}.page-head{min-width:0}.page-head h1{overflow-wrap:anywhere}.top-actions{gap:3px}.rf-week{grid-template-columns:repeat(2,minmax(0,1fr))}.rf-mini{padding:5px}}@media print{.sidebar,.topbar,.rf-controls,.rf-buttons,.rf-demo-note,.toolbar,.modal-backdrop,.toast-area{display:none!important}.app{display:block!important}.main{padding:0}.rf-week{grid-template-columns:repeat(7,minmax(0,1fr))}.rf-col,.rf-mini{break-inside:avoid}.view:not(.active){display:none!important}}
-          REFORM_R1_2
-          cat > /tmp/reform_r1/patch.py <<'REFORM_R1_3'
-          from pathlib import Path
-          import re,subprocess
-          from html.parser import HTMLParser
-          D=Path(__file__).parent
-          original=Path('owner.html')
-          assert subprocess.check_output(['git','hash-object',str(original)],text=True).strip()=='bed1c59875ef17486fed8397189ca16cd430510b','owner baseline changed; do not overwrite'
-          assert not Path('owner-demo.html').exists(),'Owner demo already exists; stop'
-          s=original.read_text(encoding='utf-8')
-          def sub(a,b,n=1):
-           global s
-           assert s.count(a)==n,(a[:100],s.count(a),n)
-           s=s.replace(a,b)
-          def cut(a,b,new):
-           global s
-           assert s.count(a)==1 and s.count(b)==1,(a,b)
-           i=s.index(a);j=s.index(b,i+len(a));s=s[:i]+new+'\n'+s[j:]
-          sub('<script src="config.js"></script>','<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; object-src \'none\'">')
-          sub('<title>DPROリフォーム｜オーナーPC管理</title>','<title>DPRO REFORM｜独立管理DEMO R1</title>')
-          sub('</style>',(D/'css.txt').read_text()+'</style>')
-          sub('オーナーPC管理画面</p>','オーナーPC管理DEMO</p>')
-          sub('管理コードを入力すると、相談受付・現地調査・見積・工事進捗を確認できます。','管理DEMOコード：<strong>1234</strong>。架空データ専用です。実予約・LINE送信・本番保存は行いません。再読み込みで初期化されます。')
-          sub('autocomplete="current-password"','autocomplete="off"')
-          sub('<button class="nav-btn" data-view="projects">','<button class="nav-btn" data-view="calendar"><span class="nav-icon">暦</span>日程カレンダー</button>\n      <button class="nav-btn" data-view="projects">')
-          # Never route public demo to original API-connected role pages.
-          for action,label in [('customerPage','お客様画面'),('staffPage','担当者画面'),('ipadPage','共有iPad')]:
-           pattern=r'<button class="nav-btn" data-action="'+action+r'">.*?</button>'
-           s,n=re.subn(pattern,'',s);assert n==1,action
-          sub('data-action="systemCheck"','data-view="system"')
-          sub('</nav>','<button class="nav-btn rf-guide-nav" data-view="guide"><span class="nav-icon">案</span>操作ガイド</button></nav>')
-          sub('<div class="top-actions">','<button class="btn rf-back hidden" id="rfBack" data-rf-back type="button">← 戻る</button><div class="top-actions">')
-          sub('<main class="main">','<main class="main"><div class="rf-demo-note">独立管理DEMO R1｜架空データ専用・外部通信なし・再読み込みで初期化｜写真は個人情報のない見本のみ</div>')
-          sub('<section class="view" id="view-settings"></section>','<section class="view" id="view-settings"></section><section class="view" id="view-calendar"></section><section class="view" id="view-system"></section><section class="view" id="view-guide"></section>')
-          sub('const CFG=window.DPRO_REFORM_CONFIG||{};','const CFG={PHOTO_TARGET_BYTES:1250000,PHOTO_LONG_EDGE_PX:1600};')
-          cut('function withCompany(','function setLoading(','')
-          cut('async function api(','function openModal(','''async function api(path,opt={}){setLoading(1);try{return await MODEL.request(path,opt,state.adminCode)}catch(e){toast(e.message,'error');throw e}finally{setLoading(-1)}}
-          function saveCode(v){} function clearCode(){state.adminCode='';location.reload()}
-          ''')
-          sub('function setView(name){state.currentView=name;','function setView(name,filter=\'\'){if(!$(\'view-\'+name))name=\'dashboard\';demoFilter=filter;state.currentView=name;$(\'rfBack\').classList.toggle(\'hidden\',name===\'dashboard\');')
-          sub("if(name==='tasks')renderTasks();","if(name==='tasks')renderTasks();if(name==='calendar')renderCalendar();if(name==='guide')renderRFGuide();if(name==='system')renderRFSystem();")
-          sub("const m=VIEW_META[name]||[name,''];","const m=VIEW_META[name]||({calendar:['日程カレンダー','現地調査・工事の日・週・月表示'],system:['SYSTEM CHECK','独立DEMOの安全確認'],guide:['操作ガイド','架空データによる操作体験']}[name])||[name,''];")
-          sub("if(['surveys','estimates','works','photos','settings'].includes(state.currentView))renderSpecialView(state.currentView)","if(['surveys','estimates','works','photos','settings'].includes(state.currentView))renderSpecialView(state.currentView);if(state.currentView==='calendar')renderCalendar()")
-          sub('<div class="stat ${i===8&&v?\'alert\':i===6&&v?\'warn\':\'\'}">','<button type="button" data-rf-stat="${i}" class="stat ${i===8&&v?\'alert\':i===6&&v?\'warn\':\'\'}">')
-          sub('<strong>${Number(v||0)}</strong></div>`).join(\'\')}','<strong>${Number(v||0)}</strong><small>詳細を開く</small></button>`).join(\'\')}')
-          sub('.filter(p=>(!phase||p.phase===phase)', '.filter(p=>rfProjectFilter(p)&&(!phase||p.phase===phase)')
-          sub('const a=projects.filter(filter);','const a=projects.filter(p=>rfProjectFilter(p)&&filter(p));')
-          sub("$('pageSubtitle').textContent=m[1];","$('pageSubtitle').textContent=m[1]+(filter?'（ダッシュボードの対象に絞り込み中。左メニューから全件表示）':'');")
-          sub(".filter(t=>(sf==='all'", ".filter(t=>rfTaskFilter(t)&&(sf==='all'")
-          sub("$('clearProjectFilter').onclick=()=>{", "$('clearProjectFilter').onclick=()=>{demoFilter='';")
-          sub("$('taskStatusFilter').onchange=renderTasks;", "$('taskStatusFilter').onchange=()=>{demoFilter='';renderTasks()};")
-          sub("$('taskPriorityFilter').onchange=renderTasks;", "$('taskPriorityFilter').onchange=()=>{demoFilter='';renderTasks()};")
-          # Use JST consistently; no device-timezone ambiguity in date inputs.
-          cut('function dateInput(', 'function todayJst(','''function dateInput(v){if(!v)return '';const d=new Date(v);return Number.isNaN(+d)?'':new Date(+d+9*3600000).toISOString().slice(0,16)}
-          function toIso(v){return v?new Date(v+'+09:00').toISOString():null}''')
-          sub("withTime?{year:'numeric'", "withTime?{timeZone:'Asia/Tokyo',year:'numeric'")
-          sub("}:{year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}", "}:{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}")
-          sub("new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit'}).format(d)","new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(d)")
-          # Event delegation: retain existing handlers, remove original cross-page routes.
-          a="if(b.dataset.action==='customerPage')";b='if(b.dataset.project)await openProject(b.dataset.project);'
-          cut(a,b,'')
-          sub(b,"if(b.dataset.project)await openProject(b.dataset.project,b.dataset.reformTab||'summary');")
-          sub("const b=e.target.closest('button');if(!b)return;", "const b=e.target.closest('button');if(!b)return;if(rfClick(b))return;")
-          sub('await loadInitial()}catch(e)', "await loadInitial();setView(param('view')||'dashboard')}catch(e)")
-          cut('async function init()', 'init().catch(', '''async function init(){bindStatic();$('dashboardDate').value=todayJst();$('loginCover').classList.remove('hidden');}''')
-          sub('init().catch(e=>toast(e.message,\'error\'));',(D/'mock.js').read_text()+'\n'+(D/'calendar.js').read_text()+"\ninit().catch(e=>toast(e.message,'error'));")
-          # Errors in the demo must be visible, but do not report expected validation as app crashes.
-          # CSP is a secondary boundary: no fetch/localStorage/production urls in the generated file.
-          assert 'fetch(' not in s and 'localStorage' not in s and 'window.open(' not in s and 'config.js' not in s
-          assert "connect-src 'none'" in s and "form-action 'none'" in s
-          class P(HTMLParser):
-           def __init__(self):super().__init__();self.ids=[];self.external=[]
-           def handle_starttag(self,t,a):
-            a=dict(a)
-            if 'id' in a:self.ids.append(a['id'])
-            if t=='script' and a.get('src'):self.external.append(a['src'])
-          p=P();p.feed(s);assert not p.external and len(p.ids)==len(set(p.ids));assert all('view-'+v in p.ids for v in ['dashboard','calendar','projects','tasks','search','surveys','estimates','works','photos','settings','system','guide'])
-          js=re.findall(r'<script>([\s\S]*?)</script>',s);assert len(js)==1
-          (D/'full.js').write_text(js[0]);subprocess.run(['node','--check',str(D/'full.js')],check=True)
-          Path('owner-demo.html').write_text(s,encoding='utf-8')
-          print('PASS: guarded original owner, 12 views, seven project tabs, isolated adapter, syntax and unique IDs')
-          REFORM_R1_3
-          cat > /tmp/reform_r1/test.js <<'REFORM_R1_4'
-          const assert=require('node:assert/strict');const todayJst=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-          // REFORM R1 isolated in-memory adapter. No network, storage or real credentials.
-          const MODEL=(()=>{
-           const cp=x=>JSON.parse(JSON.stringify(x)), jst=x=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x)), day=(n=0)=>{let d=new Date(todayJst()+'T12:00:00+09:00');d.setUTCDate(d.getUTCDate()+n);return jst(d)}, stamp=(n,t='09:00')=>`${day(n)}T${t}:00+09:00`, now=()=>new Date().toISOString(), fail=x=>{throw new Error(x)}, norm=x=>String(x||'').normalize('NFKC').replace(/[^\d+]/g,'').replace(/^\+81/,'0');
-           let seq=100,db; const uid=()=>`demo-${++seq}`;
-           const staff=[{id:'s1',staff_name:'デモ担当 A',role:'現地調査',login_enabled:true,is_active:true},{id:'s2',staff_name:'デモ担当 B',role:'施工管理',login_enabled:true,is_active:true}];
-           const categories=['水回り改修','内装リフォーム','外壁・屋根','修理・補修'].map((category_name,i)=>({id:'k'+(i+1),category_name,default_survey_minutes:60,is_active:true,public_visible:true}));
-           function reset(){db={company:{company_name:'DPRO リフォーム工務店（架空）',short_name:'DEMO',subtitle:'公開操作体験',phone:'000-0000-0000',email:'demo@example.invalid',address:'架空の住所'},settings:{max_initial_photos:5,ui_config:{pc_body_min_px:16},weekly_closed_days:[0],special_closed_dates:[]},staff:cp(staff),categories:cp(categories),customers:[],properties:[],projects:[],surveys:[],estimates:[],works:[],reports:[],photos:[],tasks:[],messages:[]};seq=100;
-           const phases=['inquiry_received','survey_scheduled','estimate_decision_waiting','work_in_progress','completion_check'];
-           const titles=['キッチンの相談','浴室の現地調査','内装見積の確認','外壁改修工事','洗面台交換の完了確認'];
-           for(let i=0;i<5;i++){const n=i+1,c={id:'c'+n,customer_id:'c'+n,customer_name:'デモ顧客 '+String.fromCharCode(65+i),customer_no:'RFCUST-D'+n,phone:'000-0000-000'+n,preferred_contact_method:'phone',last_contact_at:stamp(-1)},prop={id:'prop'+n,customer_id:c.id,property_name:'架空施工先 '+n,property_no:'PROP-D'+n,prefecture:'架空県',city:'デモ市',address_line1:'見本町 '+n,building_type:'detached_house'},p={id:'p'+n,customer_id:c.id,property_id:prop.id,project_no:'REFORM-D'+n,project_title:titles[i],work_category_id:'k'+(i%4+1),phase:phases[i],survey_status:i===1?'scheduled':i>1?'done':'requested',estimate_status:i===2?'sent':i>2?'approved_intent':'not_started',work_status:i===3?'in_progress':i===4?'completion_pending':'not_started',assigned_staff_id:i%2?'s2':'s1',priority:i===0?'high':'normal',inquiry_summary:'架空のリフォーム相談',next_action_title:'次の対応を確認',customer_action_required:i===2};db.customers.push(c);db.properties.push(prop);db.projects.push(p)}
-           db.surveys.push({id:'sv1',project_id:'p2',survey_no:'SV-D1',status:'scheduled',survey_method:'on_site',assigned_staff_id:'s2',scheduled_start_at:stamp(0,'10:00'),scheduled_end_at:stamp(0,'11:00'),survey_summary:'現地の寸法を確認'}, {id:'sv2',project_id:'p3',survey_no:'SV-D2',status:'done',scheduled_start_at:stamp(-2,'13:00'),scheduled_end_at:stamp(-2,'14:00')});
-           db.estimates.push({id:'es1',project_id:'p3',version_no:1,title:'内装改修見積（架空）',total_amount:350000,status:'sent',valid_until:day(14),updated_at:now(),summary:'架空見積'});
-           db.works.push({id:'w1',project_id:'p4',title:'外壁改修',schedule_type:'work',status:'in_progress',assigned_staff_id:'s2',planned_start_at:stamp(-1,'09:00'),planned_end_at:stamp(2,'17:00'),customer_visible:true,customer_note:'足場・下地確認'},{id:'w2',project_id:'p5',title:'完了確認',schedule_type:'inspection',status:'scheduled',assigned_staff_id:'s1',planned_start_at:stamp(3,'14:00'),planned_end_at:stamp(3,'15:00'),customer_visible:true});
-           db.reports.push({id:'r1',project_id:'p4',title:'下地確認',work_status:'in_progress',visibility:'customer_public',customer_comment:'架空の進捗報告',report_at:stamp(0)});db.photos.push({id:'ph1',project_id:'p4',photo_type:'during_work',caption:'現場写真の見本（架空）',visibility:'internal_only',placeholder_label:'DEMO PHOTO'});db.tasks.push({id:'t1',project_id:'p1',title:'初回相談へ返信',task_type:'inquiry_reply',priority:'high',status:'open',due_at:stamp(-1,'16:00'),assigned_staff_id:'s1'},{id:'t2',project_id:'p2',title:'現地調査の準備',task_type:'survey_reminder',priority:'normal',status:'open',due_at:stamp(0,'17:00'),assigned_staff_id:'s2'});}
-           const find=(a,id)=>a.find(x=>x.id===id)||fail('対象がありません。'), project=id=>find(db.projects,id), related=(a,id)=>a.filter(x=>x.project_id===id), active=t=>['open','in_progress'].includes(t.status), isClosed=d=>db.settings.weekly_closed_days.includes(new Date(d+'T12:00:00Z').getUTCDay())||db.settings.special_closed_dates.includes(d), view=p=>{const c=find(db.customers,p.customer_id),prop=find(db.properties,p.property_id);return {...p,...prop,id:p.id,project_id:p.id,customer_name:c.customer_name,customer_no:c.customer_no,category_name:db.categories.find(x=>x.id===p.work_category_id)?.category_name||'未定',assigned_staff_name:db.staff.find(x=>x.id===p.assigned_staff_id)?.staff_name||'',photo_count:related(db.photos,p.id).length}};
-           function schedules(from,to){let out=[];for(const [a,kind,start,end] of [[db.surveys,'site_survey','scheduled_start_at','scheduled_end_at'],[db.works,'work','planned_start_at','planned_end_at']])for(const x of a){if(!x[start]||!x[end])continue;const first=jst(x[start]),last=jst(x[end]);if(first<=to&&last>=from){const p=view(project(x.project_id));out.push({...p,...x,schedule_id:x.id,project_id:p.project_id,schedule_kind:kind,start_at:x[start],end_at:x[end],assigned_staff_name:db.staff.find(z=>z.id===x.assigned_staff_id)?.staff_name||p.assigned_staff_name})}}return out.sort((a,b)=>a.start_at.localeCompare(b.start_at))}
-           function dash(date){let p=db.projects.map(view),t=db.tasks,s=schedules(date,date).filter(x=>x.status!=='cancelled');return {date,company:db.company,staff:db.staff,projects:p,tasks:t,today_schedules:s,counts:{today_schedules:s.length,inquiry_received:p.filter(x=>['inquiry_received','need_reply'].includes(x.phase)).length,survey_coordination:p.filter(x=>['survey_coordination','survey_scheduled'].includes(x.phase)).length,estimate_waiting:p.filter(x=>['estimate_preparing','estimate_sent','estimate_decision_waiting'].includes(x.phase)).length,work_active:p.filter(x=>['work_coordination','work_scheduled','work_in_progress','completion_check'].includes(x.phase)).length,after_follow:p.filter(x=>x.phase==='after_follow').length,customer_action_required:p.filter(x=>x.customer_action_required).length,open_tasks:t.filter(active).length,overdue_tasks:t.filter(x=>active(x)&&x.due_at&&new Date(x.due_at)<new Date()).length}}}
-           function detail(id){const p=project(id);return {overview:view(p),project:p,customer:find(db.customers,p.customer_id),property:find(db.properties,p.property_id),category:db.categories.find(x=>x.id===p.work_category_id)||{},assigned_staff:db.staff.find(x=>x.id===p.assigned_staff_id)||{},site_surveys:related(db.surveys,id).slice().reverse(),estimates:related(db.estimates,id).slice().reverse(),work_schedules:related(db.works,id).slice().reverse(),progress_reports:related(db.reports,id).slice().reverse(),photos:related(db.photos,id),tasks:related(db.tasks,id)}}
-           function customerDetail(id){const c=find(db.customers,id),p=db.projects.filter(x=>x.customer_id===id);return {customer:c,properties:db.properties.filter(x=>x.customer_id===id),projects:p.map(view),messages:db.messages.filter(x=>p.some(y=>y.id===x.project_id))}}
-           function search(q){q=String(q||'').normalize('NFKC').toLowerCase();const number=norm(q),match=x=>Object.values(x).join(' ').normalize('NFKC').toLowerCase().includes(q);const cs=db.customers.filter(x=>match(x)||(number.length>=7&&norm(x.phone).includes(number)));return {customers:cs.map(x=>({...x,property_count:db.properties.filter(p=>p.customer_id===x.id).length,project_count:db.projects.filter(p=>p.customer_id===x.id).length})),projects:db.projects.map(view).filter(x=>match(x)||cs.some(c=>c.id===x.customer_id))}}
-           function edit(arr,b,defaults={}){let x=b.id?find(arr,b.id):null;if(x&&b.project_id&&x.project_id!==b.project_id)fail('案件が一致しません。');if(!x){x={id:uid(),...defaults};arr.push(x)}const {id,...fields}=b;Object.assign(x,fields);return x}
-           function dates(b,a,z,old,survey){let start=b[a],end=b[z];if(!start&&!end&&['requested','coordinating','cancelled','not_started'].includes(b.status))return;if(!start||!end||!Number.isFinite(Date.parse(start))||!Number.isFinite(Date.parse(end))||new Date(start)>=new Date(end))fail('開始・終了日時を確認してください。');const half=t=>{let d=new Date(t);return [0,30].includes(d.getUTCMinutes())&&!d.getUTCSeconds()&&!d.getUTCMilliseconds()};if(!half(start)||!half(end))fail('日時は00分・30分単位です。');const unchanged=old&&Date.parse(old[a])===Date.parse(start)&&Date.parse(old[z])===Date.parse(end);if(!unchanged&&new Date(start)<new Date())fail('過去の新規日程は登録できません。');if(!unchanged&&survey&&(jst(start)!==jst(end)||isClosed(jst(start))))fail('休業日または日をまたぐ現地調査は登録できません。');}
-           function terminal(p){if(['completed','closed','cancelled'].includes(p.phase))fail('終了済み案件は新規工程を登録できません。');}
-           async function request(path,opt={},code=''){const u=new URL(path,'https://demo.invalid'),q=u.searchParams,k=(opt.method||'GET')+' '+u.pathname;let b=opt.body?opt.body instanceof FormData?Object.fromEntries(opt.body):JSON.parse(opt.body):{},out={};if(code!=='1234')fail('管理DEMOコードは1234です。');switch(k){
-           case 'GET /api/admin/auth/check':break;
-           case 'GET /api/admin/dashboard':out=dash(q.get('date')||day());break;
-           case 'GET /api/admin/settings':out={company:db.company,settings:db.settings,staff:db.staff,categories:db.categories};break;
-           case 'GET /api/admin/search':out=search(q.get('q'));break;
-           case 'GET /api/admin/customer-detail':out=customerDetail(q.get('customer_id'));break;
-           case 'GET /api/admin/project-detail':out={project:detail(q.get('project_id'))};break;
-           case 'POST /api/admin/settings/save':if(!b.data?.company_name?.trim())fail('会社名を入力してください。');Object.assign(db.company,b.data);break;
-           case 'POST /api/admin/projects/status':{const p=project(b.project_id);if(['closed','cancelled'].includes(p.phase)&&p.phase!==b.phase)fail('終了済み案件を再開できません。');Object.assign(p,b);break;}
-           case 'POST /api/admin/projects/assign':{const p=project(b.project_id);if(b.assigned_staff_id)find(db.staff,b.assigned_staff_id);p.assigned_staff_id=b.assigned_staff_id;break;}
-           case 'POST /api/admin/messages/log-copy':project(b.project_id);db.messages.push({...b,id:uid(),channel:'copy_only',created_at:now()});break;
-           case 'POST /api/admin/site-surveys/save':{const p=project(b.project_id);terminal(p);const old=b.id?find(db.surveys,b.id):null;dates(b,'scheduled_start_at','scheduled_end_at',old,true);edit(db.surveys,b,{survey_no:'SV-D'+seq});p.survey_status=b.status;if(['scheduled','reminded'].includes(b.status))p.phase='survey_scheduled';if(b.status==='done')p.phase='estimate_preparing';break;}
-           case 'POST /api/admin/estimates/status':{const p=project(b.project_id);terminal(p);if(b.total_amount!==null&&(!Number.isFinite(b.total_amount)||b.total_amount<0))fail('金額を確認してください。');edit(db.estimates,b,{version_no:1,updated_at:now()});p.estimate_status=b.status;p.phase=b.status==='approved_intent'?'work_coordination':b.status==='sent'?'estimate_sent':'estimate_preparing';break;}
-           case 'POST /api/admin/work-schedules/save':{const p=project(b.project_id);terminal(p);dates(b,'planned_start_at','planned_end_at',b.id?find(db.works,b.id):null,false);edit(db.works,b);p.work_status=b.status;if(b.status==='scheduled')p.phase='work_scheduled';if(b.status==='in_progress')p.phase='work_in_progress';if(b.status==='completed')p.phase='completion_check';break;}
-           case 'POST /api/admin/progress-reports/save':{const p=project(b.project_id);terminal(p);if(!b.title?.trim())fail('報告タイトルを入力してください。');edit(db.reports,b,{report_at:now()});p.work_status=b.work_status;if(b.work_status==='completed')p.phase='completion_check';if(b.work_status==='in_progress')p.phase='work_in_progress';break;}
-           case 'POST /api/admin/project-photos/save':{project(b.project_id);if(!b.file||!/^image\/(jpeg|png|webp)$/.test(b.file.type)||b.file.size>2000000)fail('架空の画像ファイルを選択してください。');if(related(db.photos,b.project_id).length>=20)fail('DEMO写真上限20枚です。');const bytes=new Uint8Array(await b.file.arrayBuffer());let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));db.photos.push({id:uid(),project_id:b.project_id,photo_type:b.photo_type,visibility:b.visibility,caption:b.caption,original_filename:b.file.name,url:`data:${b.file.type};base64,${btoa(str)}`});break;}
-           case 'POST /api/admin/project-photos/delete':find(db.photos,b.photo_id);db.photos=db.photos.filter(x=>x.id!==b.photo_id);break;
-           case 'POST /api/admin/tasks/status':{if(b.project_id)project(b.project_id);if(!b.id&&!b.title?.trim())fail('タスク名を入力してください。');edit(db.tasks,b,{status:'open',priority:'normal'});break;}
-           case 'POST /api/admin/projects/manual-create':{if(!b.customer_name?.trim()||!b.phone?.trim()||!b.address_line1?.trim()||!b.inquiry_summary?.trim())fail('必須項目を入力してください。');if(b.requested_date&&(b.requested_date<day()||isClosed(b.requested_date)))fail('希望日は過去・休業日以外を選択してください。');let c=db.customers.find(x=>norm(x.phone)===norm(b.phone));if(!c){const id=uid();c={id,customer_id:id,customer_no:'RFCUST-D'+seq,customer_name:b.customer_name,phone:b.phone,preferred_contact_method:b.preferred_contact_method};db.customers.push(c)}let prop=b.property_id?find(db.properties,b.property_id):null;if(prop&&prop.customer_id!==c.id)fail('施工先と顧客が一致しません。');if(!prop){prop={id:uid(),customer_id:c.id,prefecture:b.prefecture,city:b.city,address_line1:b.address_line1,building_type:b.building_type};db.properties.push(prop)}const p={...b,id:uid(),customer_id:c.id,property_id:prop.id,project_no:'REFORM-D'+seq,project_title:b.inquiry_summary.slice(0,32),phase:'inquiry_received',survey_status:'requested',estimate_status:'not_started',work_status:'not_started',priority:'normal',next_action_title:'初回対応'};db.projects.push(p);out={project:p};break;}
-           default:fail('この操作は独立DEMOでは未対応です。');}return cp({ok:true,...out});}
-           reset();return {request,schedules:(a,b)=>cp(schedules(a,b)),closed:isClosed,reset};
-          })();
-          // REFORM R1 common calendar, dashboard routes and safe system/guide.
-          let selectedDay=todayJst(),calMode='month',demoFilter='';
-          const dayNames=['日','月','火','水','木','金','土'];
-          const shiftDay=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}, weekday=d=>new Date(d+'T12:00:00Z').getUTCDay(), jdate=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
-          function moveMonth(d,n){const x=new Date(d.slice(0,7)+'-01T12:00:00Z');x.setUTCMonth(x.getUTCMonth()+n);let y=x.getUTCFullYear(),m=x.getUTCMonth()+1,last=new Date(Date.UTC(y,m,0)).getUTCDate();return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(Number(d.slice(8)),last)).padStart(2,'0')}`}
-          function period(d,m){if(m==='day')return [d,d];if(m==='week'){let a=shiftDay(d,-weekday(d));return [a,shiftDay(a,6)]}let a=d.slice(0,7)+'-01';return [a,shiftDay(moveMonth(a,1),-1)]}
-          function calSelect(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d)))return;selectedDay=d;renderCalendar()}
-          function calMove(n){selectedDay=calMode==='month'?moveMonth(selectedDay,n):shiftDay(selectedDay,n*(calMode==='week'?7:1));renderCalendar()}
-          const calLabel=d=>`${Number(d.slice(5,7))}/${Number(d.slice(8))}（${dayNames[weekday(d)]}）`;
-          function dayRows(d,rows){return rows.filter(x=>jdate(x.start_at)<=d&&jdate(x.end_at)>=d).sort((a,b)=>a.start_at.localeCompare(b.start_at))}
-          function calMini(x,d){const a=jdate(x.start_at)===d?fmtTime(x.start_at):'継続',b=jdate(x.end_at)===d?fmtTime(x.end_at):'翌日以降';return `<button type="button" class="rf-mini ${x.schedule_kind==='site_survey'?'survey':'work'} ${x.status==='cancelled'?'cancelled':''}" data-project="${esc(x.project_id)}" data-reform-tab="${x.schedule_kind==='site_survey'?'survey':'work'}"><b>${esc(a)}〜${esc(b)}</b><span>${x.schedule_kind==='site_survey'?'現地調査':'工事'}｜${esc(x.project_title)}</span><small>${esc(x.assigned_staff_name||'担当未設定')}・${esc(x.schedule_kind==='site_survey'?SURVEY[x.status]||x.status:WORK[x.status]||x.status)}</small></button>`}
-          function calCounts(d,rows){const a=dayRows(d,rows).filter(x=>x.status!=='cancelled');return `調査 ${a.filter(x=>x.schedule_kind==='site_survey').length} / 工事 ${a.filter(x=>x.schedule_kind==='work').length}`}
-          function renderCalendar(){const [from,to]=period(selectedDay,calMode),rows=MODEL.schedules(from,to),days=[];for(let d=from;d<=to;d=shiftDay(d,1))days.push(d);const cl=d=>`${d===todayJst()?'today ':''}${d===selectedDay?'selected ':''}${MODEL.closed(d)?'closed':''}`;const nav=`<div class="rf-controls"><div class="rf-buttons"><button class="btn" data-cal-move="-1">← 前${{day:'日',week:'週',month:'月'}[calMode]}</button><button class="btn primary" data-cal-today>今日</button><button class="btn" data-cal-move="1">次${{day:'日',week:'週',month:'月'}[calMode]} →</button></div><div class="rf-buttons" role="group" aria-label="カレンダー表示">${[['day','日'],['week','週'],['month','月']].map(([v,l])=>`<button class="btn" data-cal-mode="${v}" aria-pressed="${v===calMode}">${l}</button>`).join('')}<button class="btn" data-rf-print>印刷</button></div><label>日付指定 <input type="date" id="rfCalendarDate" value="${selectedDay}"></label></div>`;let body='';
-           if(calMode==='month')body=`<div class="rf-month">${dayNames.map(x=>`<b>${x}</b>`).join('')}${'<span></span>'.repeat(weekday(from))}${days.map(d=>`<button class="rf-day ${cl(d)}" data-cal-date="${d}" aria-pressed="${d===selectedDay}"><strong>${Number(d.slice(8))}</strong><small>${MODEL.closed(d)?'休業日':''}</small><span>${calCounts(d,rows)}</span></button>`).join('')}</div>`;
-           if(calMode==='week')body=`<div class="rf-week">${days.map(d=>`<section class="rf-col ${cl(d)}"><button class="rf-pick" data-cal-date="${d}" aria-pressed="${d===selectedDay}"><b>${calLabel(d)}</b><small>${MODEL.closed(d)?'休業日 / ':''}${calCounts(d,rows)}</small></button>${dayRows(d,rows).map(x=>calMini(x,d)).join('')||'<small>予定なし</small>'}</section>`).join('')}</div>`;
-           if(calMode==='day'){const a=dayRows(selectedDay,rows);let times=Array.from({length:19},(_,i)=>`${String(9+Math.floor(i/2)).padStart(2,'0')}:${i%2?'30':'00'}`);const start=x=>jdate(x.start_at)<selectedDay?'継続':fmtTime(x.start_at);times=[...new Set([...times,...a.map(start)])].sort((a,b)=>a==='継続'?-1:b==='継続'?1:a.localeCompare(b));body=`<div class="rf-timeline">${times.map(t=>`<div class="rf-slot"><b>${t}</b><div>${a.filter(x=>start(x)===t).map(x=>calMini(x,selectedDay)).join('')||'<small>予定なし</small>'}</div></div>`).join('')}</div>`}
-           const chosen=dayRows(selectedDay,rows),allow=selectedDay>=todayJst()&&!MODEL.closed(selectedDay);$('view-calendar').innerHTML=`<div class="section-card"><div class="section-head"><h2>現地調査・工事カレンダー</h2></div><div class="section-body">${nav}<h3 id="rfPeriod">${calMode==='month'?from.slice(0,4)+'年'+Number(from.slice(5,7))+'月':calMode==='week'?from+' ～ '+to:selectedDay+' '+calLabel(selectedDay)}</h3>${body}<p class="help">青枠：今日／緑：選択日／灰：休業日。複数日工事は各日に表示します。日表示は30分刻み（開始時刻別）。</p></div></div><div class="section-card"><div class="section-head"><h2>${selectedDay} の予定詳細</h2><span class="count-badge">${chosen.length}件</span></div><div class="section-body"><div class="rf-buttons"><button class="btn primary" data-cal-intake ${allow?'':'disabled'}>この日の相談・現調希望を受付</button><button class="btn" data-view="surveys">現地調査一覧</button><button class="btn" data-view="works">工事予定一覧</button></div>${!allow?'<p class="help">過去日・休業日の新規現調希望は受付不可。既存予定の記録は確認できます。</p>':''}<div class="rf-details" id="rfSelectedDetail">${chosen.map(x=>calMini(x,selectedDay)).join('')||'<div class="empty">予定はありません。</div>'}</div></div></div>`;
-           $('rfCalendarDate').onchange=e=>calSelect(e.target.value)}
-          function rfProjectFilter(p){switch(demoFilter){case 'new':return ['inquiry_received','need_reply'].includes(p.phase);case 'survey':return ['survey_coordination','survey_scheduled'].includes(p.phase);case 'estimate':return ['estimate_preparing','estimate_sent','estimate_decision_waiting'].includes(p.phase);case 'work':return ['work_coordination','work_scheduled','work_in_progress','completion_check'].includes(p.phase);case 'follow':return p.phase==='after_follow';case 'customer':return !!p.customer_action_required;default:return true}}
-          function rfTaskFilter(t){return demoFilter!=='overdue'||(['open','in_progress'].includes(t.status)&&t.due_at&&new Date(t.due_at)<new Date())}
-          function rfStat(i){const routes=[['calendar',''],['projects','new'],['surveys','survey'],['estimates','estimate'],['works','work'],['projects','follow'],['projects','customer'],['tasks',''],['tasks','overdue']];const [v,f]=routes[i];if(v==='calendar')selectedDay=$('dashboardDate').value||todayJst();if(v==='projects'){$('projectFilterText').value='';$('phaseFilter').value='';$('staffFilter').value=''}if(v==='tasks'){$('taskStatusFilter').value='active';$('taskPriorityFilter').value=''}setView(v,f)}
-          function renderRFGuide(){ $('view-guide').innerHTML='<div class="section-card"><div class="section-head"><h2>操作ガイド</h2></div><div class="section-body"><p>1. 今日の仕事の件数カードから対象業務へ移動。</p><p>2. カレンダーの日・週・月を切り替えて現調・工事予定を確認。予定を押すと案件詳細へ。</p><p>3. 相談受付 → 現地調査 → 見積 → 工事予定 → 進捗報告 → 写真・タスクを更新。</p><p>4. 左メニューで顧客検索・会社設定を確認。上部の戻るで今日の仕事へ。</p><p>管理DEMOコード1234。架空データ専用、再読み込みで初期化。写真は個人情報のない見本だけを選択してください。LINE送信・実契約・実予約はしません。</p><p>お客様・担当者・共有iPadの独立DEMOは別工程です。この管理DEMOから本番画面は開きません。</p></div></div>'}
-          async function renderRFSystem(){const a=await api('/api/admin/dashboard?date='+todayJst()),s=await api('/api/admin/settings');$('view-system').innerHTML=`<div class="section-card"><div class="section-head"><h2>SYSTEM CHECK（独立DEMO）</h2></div><div class="section-body"><p>模擬API：OK</p><p>架空案件：${a.projects.length}件／担当者：${s.staff.length}人</p><p>外部通信：なし・保存範囲：このページ内のみ</p><p>本番Worker・DB・LINE・認証の稼働確認ではありません。</p></div></div>`}
-          function rfClick(b){if(b.dataset.calMove){calMove(Number(b.dataset.calMove));return true}if(b.hasAttribute('data-cal-today')){calSelect(todayJst());return true}if(b.dataset.calMode){calMode=b.dataset.calMode;renderCalendar();return true}if(b.dataset.calDate){calSelect(b.dataset.calDate);return true}if(b.hasAttribute('data-rf-print')){window.print();return true}if(b.hasAttribute('data-cal-intake')){if(selectedDay>=todayJst()&&!MODEL.closed(selectedDay)){renderManualForm();$('manualSurveyDate').value=selectedDay;openModal('manualModal')}return true}if(b.dataset.rfStat!==undefined){rfStat(Number(b.dataset.rfStat));return true}if(b.dataset.rfBack!==undefined){setView('dashboard');return true}return false}
-          (async()=>{let count=0;const ok=(x,msg)=>{assert.ok(x,msg);count++};const req=(p,b)=>MODEL.request(p,b?{method:'POST',body:JSON.stringify(b)}:{},'1234');const reject=async(p,b)=>{await assert.rejects(()=>req(p,b));count++};const t=todayJst(),d=shiftDay(t,1),f=shiftDay(t,7),at=(d,x)=>d+'T'+x+':00+09:00';
-          await assert.rejects(()=>MODEL.request('/api/admin/auth/check',{},'0000'));count++;
-          ok((await req('/api/admin/auth/check')).ok,'auth');let a=await req('/api/admin/dashboard?date='+t);ok(a.projects.length===5,'projects');ok(a.today_schedules.length===2,'today schedules');ok(a.counts.overdue_tasks>=1,'overdue');ok(MODEL.schedules(d,d).some(x=>x.project_id==='p4'),'multi-day work');ok(!MODEL.schedules(shiftDay(t,4),shiftDay(t,4)).some(x=>x.project_id==='p4'),'end boundary');ok((await req('/api/admin/search?q=RFCUST-D1')).customers[0].id==='c1','customer search');ok((await req('/api/admin/search?q=００００００００００１')).customers.some(x=>x.id==='c1'),'normalized phone');ok((await req('/api/admin/customer-detail?customer_id=c1')).properties.length===1,'property');ok((await req('/api/admin/project-detail?project_id=p4')).project.photos.length===1,'photos');
-          let sunday=shiftDay(t,(7-weekday(t))%7||7),future=shiftDay(t,8);if(MODEL.closed(future))future=shiftDay(future,1);
-          const survey={project_id:'p2',id:'sv1',status:'scheduled',scheduled_start_at:at(future,'10:00'),scheduled_end_at:at(future,'11:00')};await reject('/api/admin/site-surveys/save',{...survey,scheduled_start_at:at(future,'10:15')});await reject('/api/admin/site-surveys/save',{...survey,scheduled_start_at:at(shiftDay(t,-1),'10:00'),scheduled_end_at:at(shiftDay(t,-1),'11:00')});await reject('/api/admin/site-surveys/save',{...survey,scheduled_start_at:at(sunday,'10:00'),scheduled_end_at:at(sunday,'11:00')});await reject('/api/admin/site-surveys/save',{...survey,scheduled_end_at:at(future,'09:00')});await req('/api/admin/site-surveys/save',survey);ok(MODEL.schedules(future,future).some(x=>x.schedule_id==='sv1'),'reschedule');ok(!MODEL.schedules(t,t).some(x=>x.schedule_id==='sv1'),'old slot removed');
-          await req('/api/admin/estimates/status',{project_id:'p3',id:'es1',status:'approved_intent',total_amount:360000});ok((await req('/api/admin/project-detail?project_id=p3')).project.project.phase==='work_coordination','estimate intent');await reject('/api/admin/estimates/status',{project_id:'p3',status:'sent',total_amount:-1});await req('/api/admin/work-schedules/save',{project_id:'p3',status:'scheduled',title:'改修',planned_start_at:at(future,'09:00'),planned_end_at:at(shiftDay(future,2),'17:00')});ok(MODEL.schedules(shiftDay(future,1),shiftDay(future,1)).some(x=>x.project_id==='p3'),'multi-day new');await req('/api/admin/progress-reports/save',{project_id:'p3',title:'報告',work_status:'in_progress',visibility:'internal_only'});ok((await req('/api/admin/project-detail?project_id=p3')).project.progress_reports.length===1,'progress');await req('/api/admin/tasks/status',{id:'t1',status:'done'});ok((await req('/api/admin/dashboard?date='+t)).counts.open_tasks===1,'task done');await req('/api/admin/settings/save',{data:{company_name:'架空変更'}});ok((await req('/api/admin/settings')).company.company_name==='架空変更','settings');
-          const b={customer_name:'デモ顧客 A',phone:'000-0000-0001',address_line1:'見本',inquiry_summary:'追加相談',requested_date:future};let res=await req('/api/admin/projects/manual-create',b);ok(res.project.customer_id==='c1','existing phone link');ok((await req('/api/admin/customer-detail?customer_id=c1')).projects.length===2,'new project linked');await reject('/api/admin/projects/manual-create',{...b,requested_date:sunday});await req('/api/admin/messages/log-copy',{project_id:'p1',content:'架空',channel:'copy_only'});ok((await req('/api/admin/customer-detail?customer_id=c1')).messages.length===1,'copy log');const fd=new FormData();fd.set('project_id','p3');fd.set('photo_type','during_work');fd.set('visibility','internal_only');fd.set('caption','sample');fd.set('file',new Blob([new Uint8Array([137,80,78,71])],{type:'image/png'}),'sample.png');await MODEL.request('/api/admin/project-photos/save',{method:'POST',body:fd},'1234');let ph=(await req('/api/admin/project-detail?project_id=p3')).project.photos[0];ok(ph.url.startsWith('data:image/png;base64,'),'photo in memory');await req('/api/admin/project-photos/delete',{photo_id:ph.id});ok((await req('/api/admin/project-detail?project_id=p3')).project.photos.length===0,'delete photo');await req('/api/admin/projects/status',{project_id:'p5',phase:'closed'});await reject('/api/admin/projects/status',{project_id:'p5',phase:'inquiry_received'});await reject('/api/admin/work-schedules/save',{project_id:'p5',status:'scheduled',planned_start_at:at(future,'10:00'),planned_end_at:at(future,'11:00')});await reject('/api/admin/unknown',{});
-          ok(moveMonth('2028-01-31',1)==='2028-02-29','leap');ok(moveMonth('2027-01-31',1)==='2027-02-28','month clamp');ok(moveMonth('2026-12-31',1)==='2027-01-31','year');ok(period('2026-12-31','week').join()==='2026-12-27,2027-01-02','week range');ok(period('2028-02-29','month').join()==='2028-02-01,2028-02-29','month range');ok(period(t,'day').join()===t+','+t,'day range');MODEL.reset();ok((await req('/api/admin/dashboard?date='+t)).projects.length===5,'reset');console.log(`PASS ${count}/${count} mock and calendar checks`);})().catch(e=>{console.error(e);process.exit(1)})
-          REFORM_R1_4
-          cat > /tmp/reform_r1/qa.py <<'REFORM_R1_5'
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          from datetime import date,timedelta
-          import base64
-          checks=0
-          def ok(a, label):
-           global checks
-           assert a,label
-           checks+=1
-           print('PASS',label,flush=True)
-          with sync_playwright() as p:
-           browser=p.chromium.launch(args=['--no-sandbox'])
-           ctx=browser.new_context(viewport={'width':1440,'height':1000},timezone_id='Asia/Tokyo')
-           page=ctx.new_page();errors=[];external=[]
-           page.on('pageerror',lambda e:errors.append(str(e)))
-           page.on('request',lambda r:external.append(r.url) if r.url.startswith(('http:','https:')) else None)
-           page.route('http*://**/*',lambda r:r.abort())
-           page.goto(Path('owner-demo.html').resolve().as_uri()+'?view=calendar')
-           page.locator('#adminCode').fill('0000');page.locator('#loginForm button[type=submit]').click();page.locator('#loginError').wait_for(state='visible');ok('1234' in page.locator('#loginError').inner_text(),'reject wrong code')
-           page.locator('#adminCode').fill('1234');page.locator('#loginForm button[type=submit]').click();page.locator('#view-calendar').wait_for(state='visible');ok(page.locator('#rfPeriod').is_visible(),'direct calendar login')
-           today=page.locator('#rfCalendarDate').input_value();t=date.fromisoformat(today)
-           def mode(m):
-            page.locator(f'[data-cal-mode="{m}"]').click();ok(page.locator(f'[data-cal-mode="{m}"]').get_attribute('aria-pressed')=='true','mode '+m)
-           def pick(d):
-            page.locator('#rfCalendarDate').fill(str(d));page.locator('#rfCalendarDate').dispatch_event('change');ok(page.locator('#rfCalendarDate').input_value()==str(d),'selected '+str(d))
-           ok(page.locator('.rf-month').count()==1,'month grid');ok(page.locator('[data-cal-date]').count() in (28,29,30,31),'month dates')
-           mode('week');ok(page.locator('.rf-col').count()==7,'week seven days');ok(page.locator('.rf-col').filter(has_text='外壁改修').count()>=1,'work shown across days')
-           mode('day');ok(page.locator('.rf-slot').count()>=19,'30-min day rows');ok(page.locator('#rfSelectedDetail').get_by_text('浴室の現地調査',exact=False).count()>0,'survey visible today');ok(page.locator('#rfSelectedDetail').get_by_text('外壁改修',exact=False).count()>0,'work visible today')
-           pick(t+timedelta(days=1));ok(page.locator('#rfSelectedDetail').get_by_text('外壁改修',exact=False).count()>0,'multi-day work intermediate date')
-           pick(t-timedelta(days=1));ok(page.locator('[data-cal-intake]').is_disabled(),'past blocked')
-           sunday=t+timedelta(days=(6-t.weekday())%7 or 7);pick(sunday);ok(page.locator('[data-cal-intake]').is_disabled(),'closed day blocked')
-           future=t+timedelta(days=7)
-           if future.weekday()==6:future+=timedelta(days=1)
-           pick(future);page.locator('[data-cal-intake]').click();page.locator('#manualModal').wait_for(state='visible');ok(page.locator('#manualSurveyDate').input_value()==str(future),'selected date prefilled');page.locator('#manualModal [data-close="manualModal"]').first.click()
-           mode('month');pick(date(2028,1,31));page.locator('[data-cal-move="1"]').click();ok(page.locator('#rfCalendarDate').input_value()=='2028-02-29','leap clamp');mode('week');page.locator('[data-cal-move="-1"]').click();ok(page.locator('#rfCalendarDate').input_value()=='2028-02-22','previous week');page.locator('[data-cal-today]').click();ok(page.locator('#rfCalendarDate').input_value()==today,'today return')
-           # Open project from calendar and preserve industry-specific tabs and forms.
-           page.locator('#rfSelectedDetail [data-project="p2"]').click();page.locator('#projectModal').wait_for(state='visible');ok(page.locator('[data-project-tab]').count()==7,'seven original tabs');ok(page.locator('#surveyForm').is_visible(),'direct survey tab')
-           page.locator('#surveyStart').fill(str(future)+'T10:00');page.locator('#surveyEnd').fill(str(future)+'T11:00');page.locator('#surveySummary').fill('架空の採寸記録');page.locator('#surveyForm button[type=submit]').click();page.locator('#surveySummary').wait_for();page.wait_for_function("document.querySelector('#surveySummary')?.value==='架空の採寸記録' && document.querySelector('#projectModalBody').innerText.includes('架空の採寸記録')");ok(True,'survey save reflected');page.locator('#projectModal [data-close="projectModal"]').first.click();pick(future);ok(page.locator('#rfSelectedDetail [data-project="p2"]').count()==1,'calendar reflects reschedule')
-           # Other existing forms: estimate, work, progress, photo, task.
-           page.locator('#rfSelectedDetail [data-project="p2"]').click();page.locator('#projectModal').wait_for(state='visible');page.locator('[data-project-tab="estimate"]').click();page.locator('#estimateTitle').fill('架空見積');page.locator('#estimateTotal').fill('123000');page.locator('#estimateForm button[type=submit]').click();page.get_by_text('123,000円',exact=True).wait_for();ok(True,'estimate saved')
-           page.locator('[data-project-tab="work"]').click();page.locator('#workTitle').fill('架空工事');page.locator('#workStart').fill(str(future)+'T09:00');page.locator('#workEnd').fill(str(future+timedelta(days=2))+'T17:00');page.locator('#workForm button[type=submit]').click();page.locator('#projectModalBody .item-title').filter(has_text='架空工事').wait_for();ok(True,'work schedule saved')
-           page.locator('[data-project-tab="progress"]').click();page.locator('#progressTitle').fill('架空進捗');page.locator('#progressCustomer').fill('架空の報告');page.locator('#progressForm button[type=submit]').click();page.locator('#projectModalBody .item-title').filter(has_text='架空進捗').wait_for();ok(True,'progress saved')
-           page.locator('[data-project-tab="photos"]').click();page.locator('#photoFile').set_input_files({'name':'fictional.png','mimeType':'image/png','buffer':base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X5KcAAAAASUVORK5CYII=')});page.locator('#photoCaption').fill('架空画像');page.locator('#photoForm button[type=submit]').click();page.locator('#projectModalBody .photo-info').filter(has_text='架空画像').wait_for();ok(True,'local photo saved');ok(page.locator('#projectModalBody img').get_attribute('src').startswith('data:image/png;base64,'),'photo no server URL')
-           page.locator('[data-project-tab="tasks"]').click();page.locator('#projectTaskTitle').fill('架空タスク');page.locator('#projectTaskForm button[type=submit]').click();page.locator('#projectModalBody .item-title').filter(has_text='架空タスク').wait_for();ok(True,'task saved');page.locator('#projectModal [data-close="projectModal"]').first.click()
-           page.locator('#rfBack').click();page.locator('#view-dashboard').wait_for(state='visible');ok(page.locator('[data-rf-stat]').count()==9,'nine clickable stats');
-           for i,v in enumerate(['calendar','projects','surveys','estimates','works','projects','projects','tasks','tasks']):
-            page.locator(f'[data-rf-stat="{i}"]').click();page.locator(f'#view-{v}').wait_for(state='visible');ok(True,'stat route '+str(i));page.locator('#rfBack').click()
-           # Search and existing settings.
-           page.locator('.nav [data-view="search"]').click();page.locator('#searchQuery').fill('RFCUST-D1');page.locator('#runSearch').click();page.locator('#customerResults [data-customer="c1"]').wait_for();ok(True,'customer search');page.locator('#customerResults [data-customer="c1"]').click();page.locator('#customerModal').wait_for(state='visible');ok('デモ顧客 A' in page.locator('#customerModalTitle').inner_text(),'customer detail');page.locator('#customerModal [data-close="customerModal"]').first.click()
-           page.locator('.nav [data-view="settings"]').click();page.locator('#settingCompanyName').fill('架空会社変更');page.locator('#saveCompanySettings').click();page.wait_for_function("document.querySelector('#settingCompanyName')?.value==='架空会社変更'");ok(True,'settings form');page.locator('.nav [data-view="system"]').click();page.get_by_text('模擬API：OK',exact=True).wait_for();ok(True,'system mock only');page.locator('.nav [data-view="guide"]').click();ok(page.locator('#view-guide').is_visible(),'guide bottom nav')
-           page.locator('.nav [data-view="calendar"]').click()
-           for w in [1440,768,390,360]:
-            page.set_viewport_size({'width':w,'height':900})
-            for m in ['day','week','month']:
-             mode(m);ok(page.evaluate('document.documentElement.scrollWidth<=innerWidth+3'),f'{w}px {m} page width');ok(page.locator('#view-calendar').evaluate('(el)=>el.scrollWidth<=el.clientWidth+3'),f'{w}px {m} panel width')
-            if w in [1440,390]:mode('week');page.locator('#view-calendar').screenshot(path=f'/tmp/reform-r1-{w}.png')
-           ok(not errors,'no JS errors '+str(errors));ok(not external,'no external calls '+str(external));browser.close()
-          print(f'PASS {checks}/{checks} full owner browser checks',flush=True)
-          REFORM_R1_5
+      - name: Restore verified mock.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'REFORM_PAYLOAD_0' | gzip -dc > /tmp/reform_r1/mock.js
+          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
+          /weSv0ILJjoAAA==
+          REFORM_PAYLOAD_0
+          echo 'd073f130cbb8a92457df40cdb6a0cc26dd96835729ca2170ba7fcad6cd6afe73  /tmp/reform_r1/mock.js' | sha256sum -c -
+      - name: Restore verified calendar.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'REFORM_PAYLOAD_1' | gzip -dc > /tmp/reform_r1/calendar.js
+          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
+          f87plocq+/4H5aLEAx8lAAA=
+          REFORM_PAYLOAD_1
+          echo 'ae4583492d6a8d361a696ba12bee1927d94bbcec8f27b160c334eac667490699  /tmp/reform_r1/calendar.js' | sha256sum -c -
+      - name: Restore verified css.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'REFORM_PAYLOAD_2' | gzip -dc > /tmp/reform_r1/css.txt
+          H4sIAAAAAAAC/51XXY/rJhB9v7/C1arS7lWctfMdW131oe1bdat9vboP2EBCF4MFJNlbK/+9AzYOdpJ220RyZBhg5syZM+T5c/T6
+          629fXn+PXtOICUxqAg9hIkwqGT1Hv/zx+iUqZVVJEZWIwyRS0efnT1NFY2sSC2lIU6DybafkQeDsgSzokqZ5KblU2UOymtP5Ni+k
+          wkRlaf0eackZjh7QGm9KlNcIYyZ2WZrAVDqr3zvTWCHMDjrbwkiF1I6JLImS1oJKYWLN/iJZuvCvJ8J2e5OtkySXR6Iol6f4pFCd
+          IfH9tCeKnKfaIPMVI4Ni8N2+fGtODJs9nJ38mBvybmLE2U5knFDT+X9E6jGOmXh7ysuD0jBSSyYMUXnFRNwu/y8nZlSWBx0fmWYF
+          JxOHIvp+YxS2Z8PhRh4MZ4Jk8wuIyWadrBZ5NxNLSjUxGWB0tnuUAIySXLsNi4MxUugGM11zeyQnAB08WqftI3fhx8yQSmclcWHu
+          YG4z2q/586ANo9/dAJhlukYliQtiToSIgSlQqj6YpkLvcYB1gN058C2aFkY0dnLfZnORdCd7g69IMRTXimhN8E9GHci3Afc6PNrc
+          nfYQiaeTp6MzcHsCo83eQQNev/W47BTDuX3EAAOMGGLXHiqhMwXFgczjegIuQkSPySSl6unJYbTsPHW7vhRNQKcOyQtrpxtFqnOX
+          +0kLF2+uSwRvyAzTPAhwEFJXIRtbIQEZfUWtYPweMdujb3ABM0VKwyR47YK+RYkgQWtbjjZ8+9tBnM5naUpzR8jOLJ3OB+Evg/gj
+          XSHOJ/1bjUQT2K5CrKYll5B4D1n3OlQfTBNC+wVGBhC3bx7o2QXo2XaFt7hfpAkHEIJz/AAsfY/1HmF5ypiAUosS97Vbee5dS+HZ
+          Z/gDcHdUCjFOU18FNSvfvPdJeJBRSABwCvJzpWOeDqAa+ZDjN9P2EVnrXGkzFyZrPfPJsvLV3K74Kw9venVdDWWBCfadJLYrbyjh
+          sDRsCYTlEOaGUjoK/Xa447odEXvRhzvVB3Uknl7OQa86Lb/yEU/XlF4Wl0iUhHPHsav1KLHfofspndNZv/5GLnwqDKuI9bm5wnne
+          8UpzaT6ifyvAMBpon28PHvdCgk5XNzTMZ2EZHPmC2bGte2IQ4/raweVQ2s6hcXspiI2ss3Q22vWlRaNDbzVbpysybEscFWQA16an
+          7qh1WRsodqACM25+d2CYxAIdxy78wKpaKoOgCDs43MwFC+o+i+Ri6DakjIOsthep7qpjgU76K9R6uVrg8TWn7YvAiMY1hdj14ExI
+          S94zKF1dwEWtt7nTIKJt37YgJsutOjQ9/1wRzNDjpX1vExCjp6bvmv/YKGejRtkLYaBuGytu1+csV/05rqM2nS70rSuQtSgd3Amn
+          a9teQgVdbi4L/63dLMY0aMLu7i9Rdmwxupu4y8sI24F4zN3W48yMHfcW7oyVPaNGOys4CA9ScxmO9mlzT6phrxi5DtM67Uv+fybP
+          yXpYy13molrBrbiZaigN8H3SxTC5dwudDP4+WHPJnT3wEHEHDFaythNIQ7NQBPXqIKQgYQWhuu7nCi7Lt3CyQuySlOSDoa/v8La/
+          mDcFOPQGfwtsvBk6SgaXhyMjJ3DOPE4t4EfydM/j86e/AYmEMxt1DQAA
+          REFORM_PAYLOAD_2
+          echo 'd9c5eb444304c8448fe75532afda3b49abe39d0baee9e0692f8aa2580130dad4  /tmp/reform_r1/css.txt' | sha256sum -c -
+      - name: Restore verified patch.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'REFORM_PAYLOAD_3' | gzip -dc > /tmp/reform_r1/patch.py
+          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
+          REFORM_PAYLOAD_3
+          echo '3a2278b6c4e288cd5b23f7d1e55aecd94e98a4c7ffe32a47fb3343ac0959c773  /tmp/reform_r1/patch.py' | sha256sum -c -
+      - name: Restore verified test.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'REFORM_PAYLOAD_4' | gzip -dc > /tmp/reform_r1/test.js
+          H4sIAAAAAAAC/8V9e3fURpb4/3wKhcNY0lpuuw2EpNuyfwmQndkJgYOZmTPr8djqlmwr7hctNdhp9znYDoRHWJLJk0AeZEjC5AFk
+          wmYYIOG7bLv9+Ctf4XfvrSqp9Oi2yWTP5uQYqVSPW7fuu25VF6sVz1csz3Pqvll3TjbcuqOplart5FjhoOfX3aKv6vkiVfWrtrX4
+          H55varo5WnFOK7+p+KXMIct3Trhl54VqvWz5muqdGhg/rBpNH8r+s1pxcupznmsNnqjOL1ZVY9Gx6jm10ig70LVqlKsVfy6nDg/Y
+          7qzrqwYMEL619MwM6xQHw3E0Xc/vGhxUjh9+4ejxI8rxrOJ61RJ8sBW3MlB2ytX6omLZVs136hnlpapScfzT1fq8oXh+tW7NOkq1
+          rtQdq6QU647tVHzXKnmZXWx6R44eOvyiqeHkmrsUVlasmQvm6H+MH30pU7PqnqPRI+KlMuvOLGoLum4oLwNKFv6vMEIQQCVTq5hD
+          CHrJ8RXbDL6LRdP0fvVEdjg3NAT/9w89C39hYe2M5/i/O3GQqtqZ2fBF76/o+brjN+oVnKBm6y3EolWuwUiGb6q8C3N0ek8ThtAq
+          euvEnqbfCrqfNpRK9XRALKzXjF/9zfjRcUKgBpDPWG4Jkdf05+rV0wpWPFyvV+swrxa2r5fxK6+/sLSkqnoGS62S+wpQ60sv/PYg
+          lNSdWskqOtrgxJ//ZPdPDs4aqlz65z/1P5MdNFSc8S4FEeQ5J83s0JBhF/J8pRuuTaBO20BFA3ua/f1QpzWdF5QAU5+ZMSearp1T
+          vaxq0PtUxSrDcrZXX2uvfrp+6Wznh7eU51SjXi1B6caVHzvX725++Xj944eqUarOupUpp2IVSo6d8+sNx3C9Kavou6ccem0ZrO/h
+          Hn0/L/pef/eHzj8+27h9Y+ONczvpezKYRxGWYbZadx3PnFDX797rXPuovXJx/e1/rj2+rRpq59zZzb+eba9+2V59p73yt/bqo/bq
+          J1h+893OX5fbqw87315a/+SfUAL1YXAo2fzrdWw7mSlbNU3j/S8S+IYLGNVoXvNqv+b2Z3UjWsF2ZqxGyZ/yGvVTzuJU2a00fMfL
+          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
+          REFORM_PAYLOAD_4
+          echo '5aa2cd121966878358aab33acd22103be1a2e099d93ef9744651763a5eb8653e  /tmp/reform_r1/test.js' | sha256sum -c -
+      - name: Restore verified qa.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'REFORM_PAYLOAD_5' | gzip -dc > /tmp/reform_r1/qa.py
+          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
+          pwAiAAA=
+          REFORM_PAYLOAD_5
+          echo 'a94f5790da7b59393aa52fad7b14ec0be4f938e7b46a1a691c79faa5f94e2fbd  /tmp/reform_r1/qa.py' | sha256sum -c -
+      - name: Run model QA and generate isolated owner DEMO
+        shell: bash
+        run: |
+          set -euo pipefail
           node /tmp/reform_r1/test.js
           python3 /tmp/reform_r1/patch.py
           git diff --exit-code
