@@ -440,6 +440,25 @@ jobs:
           set -euo pipefail
           node /tmp/reform_r1/test.js
           python3 /tmp/reform_r1/patch.py
+          python3 - <<'REFORM_WHITESPACE'
+          from pathlib import Path
+          import re, subprocess
+          p = Path('owner-demo.html')
+          before = p.read_bytes()
+          after = re.sub(rb'[ \t]+(?=\r?$)', b'', before, flags=re.M).rstrip(b'\r\n') + b'\n'
+          p.write_bytes(after)
+          assert not re.search(rb'[ \t]+(?=\r?$)', after, flags=re.M)
+          js = re.findall(rb'<script>([\s\S]*?)</script>', after)
+          assert len(js) == 1
+          target = Path('/tmp/reform_r1/full.js')
+          target.write_bytes(js[0])
+          subprocess.run(['node', '--check', str(target)], check=True)
+          print('PASS: generated HTML whitespace normalized; JS syntax rechecked')
+          REFORM_WHITESPACE
+          git diff --exit-code
+          git add -N -- owner-demo.html
+          git diff --check -- owner-demo.html
+          git reset --quiet HEAD -- owner-demo.html
           git diff --exit-code
       - name: Full browser QA before commit
         shell: bash
