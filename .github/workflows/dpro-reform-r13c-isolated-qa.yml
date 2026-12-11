@@ -12,6 +12,7 @@ on:
       - 'reform-role-demo.html'
       - 'guide-center.html'
       - 'reform-manual.html'
+      - 'reform-r13c-*.pdf'
       - 'reform-help-data.js'
       - '.github/workflows/dpro-reform-r13c-isolated-qa.yml'
   workflow_dispatch:
@@ -123,7 +124,9 @@ jobs:
             check('guide '+role,guide)
             for kind in ['quick','detail']:
              def pdf(role=role,kind=kind):
-              p.goto(base+'reform-manual.html?role='+role+'&kind='+kind);p.evaluate('()=>{window.print=()=>{window.__printed=(window.__printed||0)+1};window.__printed=0}');p.locator('#print').click();assert p.evaluate('window.__printed')==1;f=E/f'{role}-{kind}.pdf';p.pdf(path=str(f),prefer_css_page_size=True,print_background=False);d=fitz.open(f);assert len(d)==1 if kind=='quick' else len(d)>=1;assert all(abs(x.rect.width-595)<3 and abs(x.rect.height-842)<3 and len(x.get_text().strip())>30 for x in d);return {'pages':len(d),'headings':p.locator('#paper h3').count()}
+              p.goto(base+'reform-manual.html?role='+role+'&kind='+kind);pdf=f'reform-r13c-{role}-{kind}.pdf';assert p.locator('#pdfOpen').get_attribute('href')==pdf and p.locator('#pdfOpen').get_attribute('target')=='_blank';assert p.locator('#print').get_attribute('download')==pdf
+              with p.expect_download(timeout=15000) as dl:p.locator('#print').click()
+              f=E/f'{role}-{kind}.pdf';dl.value.save_as(str(f));assert f.read_bytes()==Path(pdf).read_bytes();d=fitz.open(f);assert len(d)==1 if kind=='quick' else len(d)>=1;assert all(abs(x.rect.width-595)<3 and abs(x.rect.height-842)<3 and len(x.get_text().strip())>30 for x in d);return {'pages':len(d),'headings':p.locator('#paper h3').count()}
              check(f'print {role} {kind}',pdf)
            c.close();b.close()
           (E/'local-qa.json').write_text(json.dumps({'results':results,'errors':errors,'blocked':blocked},ensure_ascii=False,indent=2));print('TOTAL',len(results),sum(x['pass'] for x in results),'ERRORS',errors[:10],flush=True)
