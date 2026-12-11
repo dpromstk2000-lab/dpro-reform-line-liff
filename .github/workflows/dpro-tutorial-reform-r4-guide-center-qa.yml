@@ -1,13 +1,7 @@
 name: DPRO TUTORIAL REFORM R4 GUIDE CENTER QA
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'guide-center.html'
-      - 'demo-guide.html'
-      - 'tutorial-first10.js'
-      - '.github/workflows/dpro-tutorial-reform-r4-guide-center-qa.yml'
+  # Historical R4/R5 specification: manual only after R13C supersedes Guide Center.
   workflow_dispatch:
 
 permissions:
