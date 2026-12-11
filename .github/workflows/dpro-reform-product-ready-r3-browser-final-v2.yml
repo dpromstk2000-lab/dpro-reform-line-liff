@@ -1,10 +1,6 @@
 name: DPRO REFORM Product READY R3 Browser Final V2
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'product-ready-evidence/reform-r3/**'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +8,7 @@ permissions:
 
 jobs:
   browser-final:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
