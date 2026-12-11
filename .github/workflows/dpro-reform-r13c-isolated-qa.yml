@@ -1,0 +1,140 @@
+name: DPRO REFORM R13C isolated browser QA
+on:
+  push:
+    branches: [reform-r13c-qa, main]
+    paths:
+      - 'owner.html'
+      - 'owner-demo.html'
+      - 'owner-ipad.html'
+      - 'staff.html'
+      - 'member.html'
+      - 'index.html'
+      - 'reform-role-demo.html'
+      - 'guide-center.html'
+      - 'reform-manual.html'
+      - 'reform-help-data.js'
+      - '.github/workflows/dpro-reform-r13c-isolated-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reform-r13c-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated QA tools
+        run: |
+          python -m pip install playwright pymupdf beautifulsoup4
+          python -m playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Validate syntax and record current SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p r13c-qa-evidence
+          git rev-parse HEAD > r13c-qa-evidence/commit.txt
+          python - <<'PY'
+          from pathlib import Path
+          from bs4 import BeautifulSoup
+          import subprocess
+          files=['owner.html','owner-demo.html','owner-ipad.html','staff.html','member.html','index.html','reform-role-demo.html','guide-center.html','reform-manual.html','reform-help-data.js']
+          for file in files:
+              p=Path(file)
+              parts=[p.read_text()] if p.suffix=='.js' else [s.get_text() for s in BeautifulSoup(p.read_text(),'html.parser').select('script:not([src])')]
+              for part in parts:
+                  q=Path('/tmp/reform-r13c-check.js');q.write_text(part);subprocess.run(['node','--check',str(q)],check=True)
+          PY
+      - name: Isolated browser UI and print QA (no deploy, no business writes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import json,fitz, traceback
+          E=Path('r13c-qa-evidence');E.mkdir(exist_ok=True)
+          base='http://127.0.0.1:8765/'
+          root=Path.cwd()
+          def serve(r):
+           from urllib.parse import urlparse
+           u=urlparse(r.request.url);f=root/u.path.lstrip('/')
+           if r.request.url.startswith(base) and r.request.method=='GET' and f.is_file() and f.resolve().is_relative_to(root.resolve()):
+            r.fulfill(path=str(f))
+           else:
+            blocked.append({'url':r.request.url,'method':r.request.method});r.abort()
+          results=[]; errors=[]; blocked=[]
+          def check(name,fn):
+           try:r=fn();results.append({'test':name,'pass':True,'detail':r}); print('PASS',name,flush=True)
+           except Exception as e:results.append({'test':name,'pass':False,'detail':str(e)[:1000]});print('FAIL',name,str(e)[:400],flush=True)
+          def setup(p):p.on('pageerror',lambda e:errors.append(str(e)))
+          def geo(p):
+           return p.evaluate('''()=>{const a=document.querySelector('#rf13-tour').getBoundingClientRect(),b=document.querySelector('#rf13-mark').getBoundingClientRect();return {overlap:Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)),bounds:a.left>=0&&a.top>=0&&a.right<=innerWidth+1&&a.bottom<=innerHeight+1,mark:b.width>0&&b.height>0}}''')
+          def tour(p):
+           p.locator('#rf13-tour').wait_for(state='visible',timeout=3000); n=int(p.locator('#rf13-count').inner_text().split('/')[1]);g=[]
+           for i in range(n):
+            p.wait_for_timeout(80); r=geo(p);assert r['overlap']==0 and r['bounds'] and r['mark'],(i,r,p.locator('#rf13-step-title').inner_text());g.append(r);assert p.locator('#rf13-next').is_enabled(),p.locator('#rf13-step-title').inner_text();p.locator('#rf13-next').click(timeout=3000)
+           assert not p.locator('#rf13-tour').is_visible();return {'steps':n,'geometry':g}
+          def ownerlogin(p):
+           p.locator('#adminCode').fill('1234');p.locator('#loginForm button[type=submit]').click(timeout=3000);p.locator('#app').wait_for(state='visible',timeout=4000)
+          def open_support(p):
+           if not p.locator('#rf13-entry').is_visible() or not p.locator('#rf13-entry').evaluate('(e)=>{let r=e.getBoundingClientRect();return r.right>0&&r.left<innerWidth}'):
+            p.locator('#menuToggle').click(timeout=2000)
+           p.locator('#rf13-entry').click(timeout=3000);p.locator('#rf13-support').wait_for(state='visible');assert p.locator('#rf13-entry').count()==1;assert p.locator('#rf13-support .rf13-card').count()==3
+          with sync_playwright() as w:
+           b=w.chromium.launch(headless=True,args=['--no-sandbox'])
+           for width in [1440,768,390,320]:
+            c=b.new_context(viewport={'width':width,'height':900 if width>768 else 800},has_touch=width<500,device_scale_factor=1);c.route('**/*',serve);c.on('page',setup);p=c.new_page();p.set_default_timeout(3000)
+            def owner():
+             p.goto(base+'owner-demo.html');ownerlogin(p);open_support(p);assert p.evaluate("getComputedStyle(document.querySelector('.rf13-grid')).gridTemplateColumns.split(' ').length")== (3 if width>650 else 1);p.screenshot(path=str(E/f'owner-popup-{width}.png'));p.keyboard.press('Escape');assert not p.locator('#rf13-support').is_visible();open_support(p)
+             with p.expect_popup(timeout=3000) as pp:p.locator('#rf13-guide').click()
+             g=pp.value;g.wait_for_load_state();assert 'role=owner' in g.url;assert g.locator('#detail').is_visible();g.close();assert not p.locator('#rf13-support').is_visible();open_support(p)
+             with p.expect_popup(timeout=3000) as pp:p.locator('#rf13-print').click()
+             g=pp.value;g.wait_for_load_state();assert 'role=owner' in g.url;g.close();open_support(p);p.locator('#rf13-start').click();return tour(p)
+            check(f'owner popup, guide, print, tour {width}',owner)
+            for r in ['booking','member','reception','staff','owner']:
+             def role_test(r=r):
+              p.goto(base+'reform-role-demo.html?role='+r);p.locator('#screen').wait_for()
+              if r in ['reception','staff','owner']:
+               p.locator('#code').fill('tanaka' if r=='staff' else '1234');p.locator('#authForm button').click();p.locator('#projectSelect').wait_for()
+              else:p.locator('#bName' if r=='booking' else '#projectSelect').wait_for()
+              open_support(p);assert 'この画面で開始' in p.locator('#rf13-tour-label').inner_text()
+              with p.expect_popup(timeout=5000) as pp:p.locator('#rf13-guide').click()
+              g=pp.value;g.wait_for_load_state();assert 'role='+r in g.url;assert g.locator('[data-role='+r+']').get_attribute('aria-pressed')=='true';g.close();open_support(p)
+              with p.expect_popup(timeout=5000) as pp:p.locator('#rf13-print').click()
+              g=pp.value;g.wait_for_load_state();assert 'role='+r in g.url;g.close();open_support(p);p.locator('#rf13-start').click();return tour(p)
+             check(f'role {r} tour {width}',role_test)
+            c.close()
+           c=b.new_context(viewport={'width':1440,'height':900});c.route('**/*',serve);c.on('page',setup);p=c.new_page();p.set_default_timeout(3000)
+           for role in ['owner','reception','staff','booking','member']:
+            def guide(role=role):
+             p.goto(base+'guide-center.html?role='+role);n=p.locator('#toc button').count();assert n>0
+             for i in range(n):p.locator('#toc button').nth(i).click();assert p.locator('#detail h2').inner_text()
+             return n
+            check('guide '+role,guide)
+            for kind in ['quick','detail']:
+             def pdf(role=role,kind=kind):
+              p.goto(base+'reform-manual.html?role='+role+'&kind='+kind);p.evaluate('()=>{window.print=()=>{window.__printed=(window.__printed||0)+1};window.__printed=0}');p.locator('#print').click();assert p.evaluate('window.__printed')==1;f=E/f'{role}-{kind}.pdf';p.pdf(path=str(f),prefer_css_page_size=True,print_background=False);d=fitz.open(f);assert len(d)==1 if kind=='quick' else len(d)>=1;assert all(abs(x.rect.width-595)<3 and abs(x.rect.height-842)<3 and len(x.get_text().strip())>30 for x in d);return {'pages':len(d),'headings':p.locator('#paper h3').count()}
+             check(f'print {role} {kind}',pdf)
+           c.close();b.close()
+          (E/'local-qa.json').write_text(json.dumps({'results':results,'errors':errors,'blocked':blocked},ensure_ascii=False,indent=2));print('TOTAL',len(results),sum(x['pass'] for x in results),'ERRORS',errors[:10],flush=True)
+          
+          assert all(x['pass'] for x in results), 'R13C isolated test failures'
+          assert not errors, errors
+          assert not blocked, blocked
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reform-r13c-isolated-${{ github.sha }}
+          path: r13c-qa-evidence/
+          retention-days: 14

@@ -1,15 +1,7 @@
 name: DPRO TUTORIAL REFORM R5 MANUALS QA
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'guide-center.html'
-      - 'manuals/reform-quick-start.pdf'
-      - 'manuals/reform-quick-start.png'
-      - 'manuals/reform-detailed-manual.pdf'
-      - 'manuals/reform-detailed-manual.png'
-      - '.github/workflows/dpro-tutorial-reform-r5-manuals-qa.yml'
+  # Historical R4/R5 specification: manual only after R13C supersedes Guide Center.
   workflow_dispatch:
 
 permissions:
